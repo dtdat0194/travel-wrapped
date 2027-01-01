@@ -90,8 +90,9 @@ export class Overlay {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     this.routes(ctx, scene, t, proj, theme);
-    this.markers(ctx, scene, t, proj, theme, start, end);
-    this.vehicle(ctx, scene, t, proj);
+    const labels = this.markers(ctx, scene, t, proj, theme, start, end);
+    this.vehicle(ctx, scene, t, proj, theme);
+    labels(); // names stay readable when the vehicle passes them
     if (scene.stops.length) {
       if (scene.settings.counter) this.sign(ctx, scene, t, start * (1 - end));
       if (scene.settings.countryBanner) this.banner(ctx, scene, t, 1 - end);
@@ -152,7 +153,7 @@ export class Overlay {
 
   // ---------- places ----------
 
-  private markers(ctx: Ctx, scene: Scene, t: number, proj: Projector, theme: Theme, start: number, end: number) {
+  private markers(ctx: Ctx, scene: Scene, t: number, proj: Projector, theme: Theme, start: number, end: number): () => void {
     const { settings, timeline } = scene;
     const legIndex = scene.legAt(t);
     const leg = legIndex >= 0 ? scene.legs[legIndex] : null;
@@ -191,7 +192,8 @@ export class Overlay {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    if (!settings.labels) return;
+    if (!settings.labels) return () => {};
+    return () => {
 
     const placed: [number, number, number, number][] = [];
     for (const { m, q, shown, rank } of items.sort((a, b) => b.rank - a.rank)) {
@@ -203,13 +205,17 @@ export class Overlay {
       const gap = fw ? px * 0.4 : 0;
       const tw = ctx.measureText(m.name).width;
       const w = fw + gap + tw;
-      const x = q.x - w / 2;
+      // Slide names inwards at the edge of the frame while their dot is still in view.
+      const [W] = scene.size;
+      const edge = clamp(q.x, 12 + w / 2, Math.max(W - 12 - w / 2, 12 + w / 2));
+      const x = edge - w / 2;
+      const inside = 1 - smoothstep(-6, 26, Math.max(-q.x, q.x - W));
       const y = q.y - 13 - px;
       const box: [number, number, number, number] = [x - 5, y - 3, x + w + 5, y + px + 4];
       // Labels fade with how much room they have, so crowded maps never flicker.
       let room = 12;
       for (const o of placed) room = Math.min(room, Math.max(o[0] - box[2], box[0] - o[2], o[1] - box[3], box[1] - o[3]));
-      const alpha = shown * (main ? 1 : clamp((room + 2) / 8, 0, 1) * 0.94);
+      const alpha = shown * inside * (main ? 1 : clamp((room + 2) / 8, 0, 1) * 0.94);
       if (alpha < 0.02) continue;
       if (alpha > 0.4) placed.push(box);
       ctx.globalAlpha = alpha;
@@ -234,11 +240,12 @@ export class Overlay {
       ctx.fillText(m.name, x + fw + gap, y + px * 0.94 + rise);
       ctx.globalAlpha = 1;
     }
+    };
   }
 
   // ---------- vehicle ----------
 
-  private vehicle(ctx: Ctx, scene: Scene, t: number, proj: Projector) {
+  private vehicle(ctx: Ctx, scene: Scene, t: number, proj: Projector, theme: Theme) {
     const i = scene.legAt(t);
     if (i < 0) return;
     const leg = scene.legs[i];
@@ -283,7 +290,14 @@ export class Overlay {
         ctx.restore();
       }
     }
+    if (!theme.dark) {
+      // White paint needs an edge against pale maps.
+      ctx.shadowColor = 'rgba(20,23,26,.7)';
+      ctx.shadowBlur = 5 * ctx.getTransform().a;
+    }
     ctx.drawImage(sprite, q.x - size / 2, q.y - size / 2, size, size);
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
     ctx.globalAlpha = 1;
   }
 
@@ -421,13 +435,30 @@ export class Overlay {
     ctx.fillStyle = INK;
     ctx.fillText(String(scene.trip.year), W / 2, cy + ys * 0.04);
     ctx.globalAlpha = b;
-    const f = fitText(ctx, scene.trip.title, W * 0.84, Math.min(W, H) * 0.062, (p) => display(p, 740));
-    const ty = cy + ys * 0.6 + f.px * 1.15;
-    ctx.strokeStyle = theme.halo;
-    ctx.lineWidth = f.px * 0.2;
-    ctx.strokeText(f.s, W / 2, ty);
-    ctx.fillStyle = theme.ink;
-    ctx.fillText(f.s, W / 2, ty);
+    const size = Math.min(W, H) * 0.062;
+    const room = W * 0.84;
+    ctx.font = display(size, 740);
+    const words = scene.trip.title.split(' ');
+    let lines = [scene.trip.title];
+    if (ctx.measureText(scene.trip.title).width > room * 1.1 && words.length > 1) {
+      // Break where the two lines come out most even.
+      const width = (x: string[]) => ctx.measureText(x.join(' ')).width;
+      let best = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const longest = Math.max(width(words.slice(0, i)), width(words.slice(i)));
+        if (longest < best) { best = longest; lines = [words.slice(0, i).join(' '), words.slice(i).join(' ')]; }
+      }
+    }
+    let ty = cy + ys * 0.6 + size * 1.15;
+    for (const l of lines) {
+      const f = fitText(ctx, l, room, size, (p) => display(p, 740));
+      ctx.strokeStyle = theme.halo;
+      ctx.lineWidth = f.px * 0.2;
+      ctx.strokeText(f.s, W / 2, ty);
+      ctx.fillStyle = theme.ink;
+      ctx.fillText(f.s, W / 2, ty);
+      ty += size * 1.2;
+    }
     ctx.globalAlpha = 1;
   }
 

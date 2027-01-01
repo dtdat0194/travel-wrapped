@@ -105,6 +105,16 @@ const StopRow = memo(function StopRow({ stop, index, last, nextName, route, unit
   );
 });
 
+/** Scrolls only the list: scrollIntoView would also push the phone sheet's own handle out of view. */
+function reveal(el: Element | null | undefined, smooth = false) {
+  const box = el?.closest('.scroll');
+  if (!el || !box) return;
+  const r = el.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  const by = r.top < b.top ? r.top - b.top : r.bottom > b.bottom ? Math.min(r.bottom - b.bottom, r.top - b.top) : 0;
+  if (by) box.scrollBy({ top: by, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+}
+
 export function StopList() {
   const stops = useStore((s) => s.trip.stops);
   const routes = useStore((s) => s.routes);
@@ -119,7 +129,7 @@ export function StopList() {
     if (stops.length > count.current) {
       const fresh = useStore.getState().past.at(-1)?.stops;
       const at = fresh ? stops.findIndex((s, i) => s.id !== fresh[i]?.id) : stops.length - 1;
-      list.current?.children[at < 0 ? stops.length - 1 : at]?.scrollIntoView({ block: 'nearest' });
+      reveal(list.current?.children[at < 0 ? stops.length - 1 : at]);
     }
     count.current = stops.length;
   }, [stops]);
@@ -128,7 +138,7 @@ export function StopList() {
   useEffect(() => usePlayback.subscribe((s, prev) => {
     const i = s.stop >= 0 ? s.stop : s.leg;
     if (!s.playing || i < 0 || (s.stop === prev.stop && s.leg === prev.leg) || list.current?.matches(':hover')) return;
-    list.current?.children[i]?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    reveal(list.current?.children[i], true);
   }), []);
 
   /** Drag works on the DOM directly, so a 500-stop list never re-renders mid-gesture. */

@@ -5,6 +5,9 @@ import { haversineKm } from '../engine/geo.ts';
 import { DEFAULT_SETTINGS, type LngLat, type Mode, type Place, type Route, type Settings, type Stop, type Trip } from '../types.ts';
 import { cleanTrip, uid } from './validate.ts';
 
+/** In January and February people are still looking back at last year. */
+const recapYear = (d = new Date()) => d.getFullYear() - (d.getMonth() < 2 ? 1 : 0);
+
 const KEY = 'tripwrap.v1';
 const HISTORY = 100;
 const COALESCE_MS = 900;
@@ -59,7 +62,7 @@ export const point = (p: Place): LngLat => [p.lng, p.lat];
 export const blankTrip = (): Trip => ({
   id: uid(),
   title: 'Hành trình của tôi',
-  year: new Date().getFullYear(),
+  year: recapYear(),
   stops: [],
   settings: { ...DEFAULT_SETTINGS },
   updatedAt: Date.now(),

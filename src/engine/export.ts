@@ -62,7 +62,9 @@ export class FilmStage {
     while (!map.areTilesLoaded()) {
       if (signal?.aborted) return;
       if (performance.now() > until) { this.incomplete++; map.redraw(); break; }
-      await sleep(8);
+      // Tile events keep arriving in background tabs, where timers slow to a crawl.
+      await Promise.race([new Promise<void>((r) => { void map.once('data', () => r()); }), sleep(150)]);
+      await yieldNow();
       if (map.areTilesLoaded()) map.redraw();
     }
     const { ctx, canvas } = this;

@@ -143,6 +143,9 @@ export function PlaceSearch({ onPasteList, onFocus }: { onPasteList: (text: stri
                 <button className="link" onPointerDown={(e) => e.preventDefault()} onClick={deep}>{status === 'failed' ? 'Thử lại' : 'Tìm kỹ hơn'}</button>
               </>
             )}
+            {results.length > 0 && (status === 'done' || status === 'deep') && (
+              <button className="link" disabled={status === 'deep'} onPointerDown={(e) => e.preventDefault()} onClick={deep}>{status === 'deep' ? 'Đang tìm kỹ hơn…' : 'Không thấy nơi cần tìm? Tìm kỹ hơn'}</button>
+            )}
             {status === 'deep-done' && results.length === 0 && 'Không có nơi này. Thử tên khác, hoặc chọn trên bản đồ.'}
           </div>
         </div>

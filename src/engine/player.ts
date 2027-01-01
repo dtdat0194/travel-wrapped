@@ -127,10 +127,11 @@ export class Player {
 
   private tick = (now: number) => {
     if (!this.playing) return;
-    // A long stall (hidden tab, slow device) pauses the film instead of skipping it; music is realigned.
+    // After a long stall (hidden tab, slow device) the film continues from where it was; music is realigned.
     const dt = (now - this.clock) / 1000;
     this.clock = now;
-    if (dt > 0.5) this.mixer.seek(this.time); else this.time += dt;
+    this.time += Math.min(dt, 0.25);
+    if (dt > 0.5) this.mixer.seek(this.time);
     const end = this.timeline.duration;
     if (this.time >= end) this.time = end;
     this.show();

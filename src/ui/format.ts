@@ -17,7 +17,7 @@ export const clock = (sec: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 export const spoken = (sec: number) => {
-  const s = Math.max(0, Math.round(sec));
+  const s = Math.max(0, Math.floor(sec + 1e-6));
   const m = Math.floor(s / 60);
   return m ? `${m} phút${s % 60 ? ` ${s % 60} giây` : ''}` : `${s} giây`;
 };

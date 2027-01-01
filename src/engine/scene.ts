@@ -1,6 +1,6 @@
 import type { Route, Settings, Stop, Timeline, Trip, TripStats } from '../types.ts';
 import { STAGE } from '../types.ts';
-import { angleBetween, clamp, EARTH_KM, greatCircle, lerp, normalize, smoothstep, toLngLat, toVec, type Vec3 } from './geo.ts';
+import { angleBetween, clamp, cross, dot, EARTH_KM, greatCircle, lerp, normalize, smoothstep, toLngLat, toVec, type Vec3 } from './geo.ts';
 import type { View } from './projection.ts';
 import { buildTimeline, computeStats, legKm } from './timeline.ts';
 
@@ -128,17 +128,17 @@ export class Scene {
       const km = near.length ? Math.min(...near) : 400;
       return Math.max(fit(clamp(km, 14, 1400), settings.camera === 'follow' ? 1.1 : 0.72), globe + 0.3);
     });
-    const mean = normalize(pos.reduce<Vec3>((a, p) => [a[0] + p[0], a[1] + p[1], a[2] + p[2]], [1e-9, 0, 0]));
-    const spread = Math.max(...pos.map((p) => angleBetween(mean, p)));
-    const wide = clamp(fit(Math.max(spread * 2 * EARTH_KM, 60), 0.82), globe, 1);
-
     const landscape = w > h * 1.2;
+    /** Part of the frame left free by the closing lettering. */
+    const free = landscape ? { w: w * 0.44, h: h * 0.72, ox: w * 0.22, oy: 0 } : h > w * 1.5 ? { w: w * 0.76, h: h * 0.38, ox: 0, oy: h * 0.02 } : { w: w * 0.74, h: h * 0.26, ox: 0, oy: h * 0.035 };
+    const whole = this.frameAll(pos, free.w, free.h, globe);
     const finale = (x: number): Cam => {
-      const [lng, lat] = toLngLat(mean);
+      const [lng, lat] = toLngLat(whole.v);
       // Near the whole-globe view, keep the planet upright and drift slowly around it.
-      const far = 1 - smoothstep(globe, globe + 1.5, wide);
-      return { v: toVec([lng - lerp(14, -6, x) * far, clamp(lat, -55, 55)]), s: wide, pitch: 0, bearing: 0, ox: landscape ? w * 0.2 : 0, oy: landscape ? 0 : h * 0.015 };
+      const far = 1 - smoothstep(globe, globe + 1.5, whole.s);
+      return { v: toVec([lng - lerp(14, -6, x) * far, clamp(lat, -55, 55)]), s: whole.s, pitch: 0, bearing: 0, ox: free.ox, oy: free.oy };
     };
+    const all = this.frameAll(pos, w * 0.76, h * 0.62, globe);
 
     const raw = (t: number): Cam => {
       const seg = timeline.segments.find((s) => t < s.end) ?? timeline.segments.at(-1)!;
@@ -146,7 +146,7 @@ export class Scene {
       const sway = (i: number) => (settings.camera === 'cinematic' ? 11 * Math.sin(i * 2.17 + 0.6) : 0);
       const atStop = (i: number): Cam => ({ v: pos[i], s: stopScale[i], pitch: pitchFor(stopScale[i]), bearing: sway(i), ox: 0, oy: 0 });
       if (seg.kind === 'outro') return finale(x);
-      if (settings.camera === 'overview') return { ...finale(0.7), ox: 0, oy: 0 };
+      if (settings.camera === 'overview') return { v: all.v, s: all.s, pitch: 0, bearing: 0, ox: 0, oy: 0 };
       if (seg.kind === 'intro') {
         const k = smoothstep(0.38, 1, x);
         const [lng, lat] = toLngLat(pos[0]);
@@ -169,7 +169,10 @@ export class Scene {
       const middle = lerp(a.s, b.s, 0.5);
       const target = Math.max(fit(Math.max(leg.km, angleBetween(pos[leg.from], pos[leg.to]) * EARTH_KM), leg.mode === 'flight' ? 0.66 : 0.74), globe);
       const s = Math.max(lerp(a.s, b.s, e) - arc ** 1.6 * Math.max(middle - target, -0.25), globe);
-      const c = normalize([0, 1, 2].map((j) => lerp(here[j], mid[j], 0.4 * arc)) as Vec3);
+      // Lean towards the middle of the leg, but never so far that the vehicle nears the edge of the frame.
+      const away = angleBetween(here, mid) * EARTH_KM;
+      const pull = Math.min(0.4 * arc, (0.16 * min) / 2 ** s / Math.max(away, 1));
+      const c = normalize([0, 1, 2].map((j) => lerp(here[j], mid[j], pull)) as Vec3);
       return { v: c, s, pitch: pitchFor(s), bearing: lerp(a.bearing, b.bearing, e), ox: 0, oy: 0 };
     };
 
@@ -195,6 +198,31 @@ export class Scene {
       out.s /= sum; out.pitch /= sum; out.bearing /= sum; out.ox /= sum; out.oy /= sum;
       return out;
     });
+  }
+
+  /** Centre and scale that fit every stop into `fw` x `fh` pixels, never smaller than the whole globe. */
+  private frameAll(pos: Vec3[], fw: number, fh: number, globe: number): { v: Vec3; s: number } {
+    const mean = normalize(pos.reduce<Vec3>((a, p) => [a[0] + p[0], a[1] + p[1], a[2] + p[2]], [1e-9, 0, 0]));
+    const [lng] = toLngLat(mean);
+    const r = (lng * Math.PI) / 180;
+    const east: Vec3 = [-Math.sin(r), Math.cos(r), 0];
+    const north = cross(mean, east);
+    // Flat coordinates around the mean, accurate enough for anything smaller than a hemisphere.
+    const flat = pos.map((p) => {
+      const d = angleBetween(mean, p);
+      const x = dot(p, east);
+      const y = dot(p, north);
+      const l = Math.hypot(x, y) || 1;
+      return [(x / l) * d, (y / l) * d];
+    });
+    const xs = flat.map((f) => f[0]);
+    const ys = flat.map((f) => f[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+    const v = normalize([0, 1, 2].map((j) => mean[j] + Math.tan(clamp(cx, -1.2, 1.2)) * east[j] + Math.tan(clamp(cy, -1.2, 1.2)) * north[j]) as Vec3);
+    const s = Math.min(Math.log2(fw / Math.max((x1 - x0) * EARTH_KM, 40)), Math.log2(fh / Math.max((y1 - y0) * EARTH_KM, 40)));
+    return { v, s: clamp(s, globe, 2) };
   }
 
   /** Camera at time t for a stage drawn `k` times its logical size. */

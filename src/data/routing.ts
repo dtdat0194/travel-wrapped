@@ -71,10 +71,22 @@ function save(key: string, route: Route) {
 interface Osrm { code: string; routes?: { distance: number; geometry: { coordinates: LngLat[] } }[] }
 const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
 
+/** Two public OSRM servers; the second steps in when the first is busy. Same data, same API. */
+const HOSTS = ['https://router.project-osrm.org/route/v1/driving/', 'https://routing.openstreetmap.de/routed-car/route/v1/driving/'];
+async function ask(key: string, signal: AbortSignal): Promise<Osrm> {
+  for (const host of HOSTS) {
+    try { return await getJson<Osrm>(`${host}${key}?overview=simplified&geometries=geojson`, { signal, timeout: TIMEOUT, retryDelay: 800 }); } catch (e) {
+      const answered = e instanceof HttpError && ['NoRoute', 'NoSegment'].includes((e.body as Osrm | null)?.code ?? '');
+      if (signal.aborted || answered || host === HOSTS.at(-1)) throw e;
+    }
+  }
+  throw new Error('unreachable');
+}
+
 async function drive(a: LngLat, b: LngLat, key: string, signal: AbortSignal): Promise<Route> {
   let res: Osrm;
   try {
-    res = await getJson<Osrm>(`https://router.project-osrm.org/route/v1/driving/${key}?overview=simplified&geometries=geojson`, { signal, timeout: TIMEOUT, retryDelay: 800 });
+    res = await ask(key, signal);
   } catch (e) {
     if (signal.aborted) throw e;
     // "No road between them" is a real answer worth keeping; an outage is not.

@@ -90,10 +90,10 @@ const tidy = (s: string) => EN_VN[fold(s)] ?? s.trim()
   .replace(/^([^,]+)(?:,[^,]*){2,}$/u, '$1') // a whole address typed into the name
   .replace(/^(?:Thành phố|TP\.?)\s+Hồ Chí Minh$/iu, 'TP. Hồ Chí Minh')
   .replace(/^(?:Thành phố|Thị xã|Thị trấn|Xã|Phường|Tỉnh|Huyện)\s+(?=\p{L})/u, '');
-/** Regions worth showing next to the country: cleaned, without "Hong Kong, Hồng Kông". */
+/** Regions worth showing next to the country: cleaned, without "Hong Kong, Hồng Kông" or names in a script the reader may not know. */
 const regions = (country: string, parts: (string | undefined)[]) => {
   const own = [countryName(country), lookup(enNames, country), { HK: 'Hong Kong', MO: 'Macau', TW: 'Taiwan' }[country] ?? ''].map(fold);
-  return parts.map(p => p && tidy(p)).filter(p => p && !own.includes(fold(p)));
+  return parts.map(p => p && tidy(p)).filter(p => p && /\p{Script=Latin}/u.test(p) && !own.includes(fold(p)));
 };
 const settle = (...parts: (string | undefined)[]) => {
   const out: string[] = [];
@@ -228,6 +228,24 @@ export async function searchDeep(q: string, signal?: AbortSignal): Promise<Place
 }
 
 // ---------------------------------------------------------------- reverse
+type Ring = [number, number][];
+interface Borders { features: { properties: { iso: string }; geometry: { type: 'Polygon'; coordinates: Ring[] } | { type: 'MultiPolygon'; coordinates: Ring[][] } }[] }
+const inRing = (ring: Ring, [x, y]: LngLat) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[i], [bx, by] = ring[j];
+    if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+  }
+  return inside;
+};
+/** Country from the bundled borders, for when the lookup service has no answer. '' at sea. */
+async function countryAt(at: LngLat): Promise<string> {
+  const borders = await getJson<Borders>(`${import.meta.env.BASE_URL}data/countries.geojson`, { timeout: 15000 }).catch(() => null);
+  const home = borders?.features?.find(({ geometry: g }) =>
+    (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).some(([outer, ...holes]) => inRing(outer, at) && !holes.some(h => inRing(h, at))));
+  return home?.properties.iso ?? '';
+}
+
 /** Names a point picked on the map. Keeps the exact point. Never throws. */
 export async function reversePlace([x, lat]: LngLat): Promise<Place> {
   const lng = x >= -180 && x <= 180 ? x : ((x + 180) % 360 + 360) % 360 - 180, here: LngLat = [lng, lat];
@@ -238,7 +256,7 @@ export async function reversePlace([x, lat]: LngLat): Promise<Place> {
   let p = first;
   if (inVietnam && p && p.countrycode !== 'VN') p = await ask('&lang=en') ?? p; // the box also covers parts of Laos, Cambodia, Thailand, China
 
-  const country = p ? fixCountry(p.countrycode, p.state, p.county, p.city, p.name) : '';
+  const country = p ? fixCountry(p.countrycode, p.state, p.county, p.city, p.name) : await countryAt(here);
   let near: City | undefined, best = p ? 6 : 25;
   for (const c of list) {
     if (country && c.place.country !== country) continue;

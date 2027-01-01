@@ -24,6 +24,9 @@
 .results-note { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; padding: 12px 16px; color: var(--muted); font-size: 13px; }
 .results-note:empty { display: none; }
 .results-note .link { color: var(--ink); }
+.results ul + .results-note { padding: 4px 16px; border-top: 1px solid var(--line); }
+.results-note .link:disabled { color: var(--muted); text-decoration: none; }
+.results ul + .results-note:empty { display: none; }
 
 .trip-ways { display: flex; gap: 4px; margin: 4px -8px 0; }
 .trip-ways button { display: flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 8px; border-radius: var(--r); font-size: 13px; font-weight: 500; color: var(--muted); transition: background var(--fast), color var(--fast); }
@@ -88,7 +91,7 @@
 .insert:hover svg, .insert[aria-pressed=true] svg { background: var(--signal); color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
 .leg-here { flex: 1; padding: 6px 10px; margin-left: 0; border-radius: var(--r); background: var(--signal); font-weight: 600; }
 .seg-mode { padding: 2px; flex: none; }
-.seg-mode button { width: 36px; min-height: 26px; flex: none; position: relative; color: #8B959C; }
+.seg-mode button { width: 36px; min-height: 26px; flex: none; position: relative; color: var(--muted); }
 .seg-mode button::after { content: ''; position: absolute; inset: -8px 0; }
 .seg-mode button[aria-checked=true] { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px #C3C9CD; }
 .leg-km { font: 600 13px/1 var(--sign); font-stretch: 106%; font-variant-numeric: tabular-nums; white-space: nowrap; }

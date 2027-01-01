@@ -70,9 +70,9 @@ export function PasteDialog({ initial, onClose }: { initial: string; onClose: ()
     )}>
       {!rows ? (
         <>
-          <p className="hint" id="paste-hint">Mỗi dòng một nơi, theo thứ tự bạn đã đi.</p>
+          <p className="hint" id="paste-hint">Mỗi dòng một nơi, theo thứ tự bạn đã đi. Có thể ghi thêm ngày, và máy bay hay ô tô đến nơi kế tiếp.</p>
           <textarea value={text} onChange={(e) => setText(e.target.value)} autoFocus rows={10} aria-label="Danh sách địa điểm" aria-describedby="paste-hint"
-            placeholder={'Hà Nội\nĐà Nẵng\nBangkok'} />
+            placeholder={'Hà Nội, 12/3, máy bay\nĐà Nẵng, 15/3, ô tô\nHội An'} />
         </>
       ) : (
         <>

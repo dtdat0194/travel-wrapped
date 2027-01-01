@@ -8,6 +8,7 @@ import { sampleTrip } from '../src/data/sample';
 const raw = import.meta.glob<string>(['../public/data/*', '../public/flags/*.svg'], { query: '?raw', import: 'default' });
 const read = (path: string) => raw[`../public/${path}`]();
 const citiesText = await read('data/cities.json');
+const bordersText = await read('data/countries.geojson');
 type Handler = (url: URL, init?: RequestInit) => unknown;
 const calls: string[] = [];
 /** Serves cities.json from disk and everything else from `handler`. Return a Response for a custom status, throw for a network error. */
@@ -15,6 +16,7 @@ function mockFetch(handler: Handler) {
   calls.length = 0;
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     if (input.includes('cities.json')) return new Response(citiesText);
+    if (input.includes('countries.geojson')) return new Response(bordersText);
     calls.push(input);
     const r = await handler(new URL(input), init);
     return r instanceof Response ? r : new Response(JSON.stringify(r));
@@ -76,6 +78,13 @@ describe('search', () => {
     await searchPlaces('Hội An');
     expect(calls).toHaveLength(2); // cached
   });
+  it('knows Sino-Vietnamese names and hides regions in unreadable scripts', async () => {
+    mockFetch(() => ({ features: [feature({ osm_id: 1, osm_key: 'place', osm_value: 'village', name: 'Khong', county: 'دهستان القورات', state: 'South Khorasan', countrycode: 'IR' }, [59.2, 33.1])] }));
+    const { searchPlaces } = await load();
+    expect((await searchPlaces('Ô Lỗ Mộc Tề'))[0]).toMatchObject({ name: 'Ürümqi', country: 'CN' });
+    expect((await searchPlaces('La Sa'))[0]).toMatchObject({ name: 'Lhasa', country: 'CN' });
+    expect((await searchPlaces('khong')).find(p => p.name === 'Khong')?.detail).toBe('South Khorasan, Iran');
+  });
   it('keeps HK separate, retries once, and aborts', async () => {
     let n = 0;
     mockFetch(() => { if (!n++) throw new TypeError('reset'); return { features: [feature({ osm_id: 1, osm_key: 'place', osm_value: 'suburb', name: 'Mong Kok', state: 'Hong Kong', countrycode: 'CN' }, [114.17, 22.32])] }; });
@@ -104,6 +113,7 @@ describe('search', () => {
     expect(await reversePlace([108.33, 15.88])).toMatchObject({ name: 'Hội An', country: 'VN', lng: 108.33, lat: 15.88 });
     mockFetch(offline);
     expect(await reversePlace([2.35, 48.86])).toMatchObject({ name: 'Paris', country: 'FR' });
+    expect(await reversePlace([106.043, 13.807])).toMatchObject({ name: '13.807, 106.043', detail: 'Campuchia', country: 'KH' });
     expect(await reversePlace([-150, -40])).toMatchObject({ name: '-40.000, -150.000', country: '' });
   });
 });
@@ -140,7 +150,7 @@ describe('getRoute', () => {
     mockFetch(offline);
     const { getRoute } = await load();
     expect((await getRoute(A, B, 'car')).direct).toBe(true);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(4); // each of the two servers is tried twice
     expect(saved).toEqual({});
     mockFetch(() => new Response('{"code":"NoRoute"}', { status: 400 }));
     expect((await getRoute(A, B, 'car')).direct).toBe(true);
