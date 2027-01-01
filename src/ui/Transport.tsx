@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { legColors } from '../engine/colors.ts';
 import { buildTimeline } from '../engine/timeline.ts';
 import { useStore } from '../store/store.ts';
 import type { Timeline, Trip } from '../types.ts';
@@ -18,7 +19,7 @@ const momentLabel = (trip: Trip, tl: Timeline, t: number) => {
   if (!s) return '';
   if (s.kind === 'hold') return trip.stops[s.stop]?.name ?? '';
   if (s.kind === 'leg') return `${trip.stops[s.leg]?.name} → ${trip.stops[s.leg + 1]?.name}`;
-  return s.kind === 'intro' ? 'Mở đầu' : 'Tổng kết';
+  return s.kind === 'intro' ? 'Intro' : 'Summary';
 };
 
 function Sound() {
@@ -42,7 +43,7 @@ function Sound() {
     <div className="sound" ref={root}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(true); }}
       onPointerLeave={(e) => { if (e.pointerType === 'mouse') setOpen(false); }}>
-      <button className="btn-sound" aria-pressed={off} title={off ? 'Bật nhạc (M)' : 'Tắt nhạc (M)'} aria-label={off ? 'Bật nhạc' : 'Tắt nhạc'}
+      <button className="btn-sound" aria-pressed={off} title={off ? 'Unmute music (M)' : 'Mute music (M)'} aria-label={off ? 'Unmute music' : 'Mute music'}
         onPointerDown={(e) => { held.current = false; if (e.pointerType !== 'mouse') hold.current = setTimeout(() => { held.current = true; setOpen(true); }, 420); }}
         onPointerUp={() => clearTimeout(hold.current)} onPointerCancel={() => clearTimeout(hold.current)}
         onContextMenu={(e) => { if (held.current) e.preventDefault(); }}
@@ -50,7 +51,7 @@ function Sound() {
         <Icon {...ICON} size={20} />
       </button>
       <div className="volume" data-open={open || undefined}>
-        <Slider label="Âm lượng" min={0} max={1} step={0.05} value={muted ? 0 : volume} show={`${Math.round((muted ? 0 : volume) * 100)}%`}
+        <Slider label="Volume" min={0} max={1} step={0.05} value={muted ? 0 : volume} show={`${Math.round((muted ? 0 : volume) * 100)}%`}
           onChange={(v) => set({ volume: v, muted: v === 0 })} />
       </div>
     </div>
@@ -76,6 +77,7 @@ export function Transport() {
   live.current = { tl, trip };
   const empty = trip.stops.length === 0;
   const total = tl.duration || 1;
+  const colors = useMemo(() => (trip.settings.routeColors ? legColors(trip.stops, trip.settings) : []), [trip.stops, trip.settings]);
 
   useEffect(() => {
     const show = (t: number) => {
@@ -105,11 +107,11 @@ export function Transport() {
 
   return (
     <div className="transport">
-      <button className="btn-play" disabled={empty} onClick={togglePlay} title={playing ? 'Dừng (phím cách)' : 'Phát (phím cách)'} aria-label={playing ? 'Dừng' : 'Phát'}>
+      <button className="btn-play" disabled={empty} onClick={togglePlay} title={playing ? 'Pause (Space)' : 'Play (Space)'} aria-label={playing ? 'Pause' : 'Play'}>
         {playing ? <Pause size={20} fill="currentColor" strokeWidth={0} aria-hidden /> : <Play size={20} fill="currentColor" strokeWidth={0} aria-hidden />}
       </button>
       <Sound />
-      <div ref={bar} className="scrub" role="slider" tabIndex={empty ? -1 : 0} aria-label="Thời điểm trong video" aria-disabled={empty}
+      <div ref={bar} className="scrub" role="slider" tabIndex={empty ? -1 : 0} aria-label="Position in the video" aria-disabled={empty}
         aria-valuemin={0} aria-valuemax={Number(tl.duration.toFixed(1))} aria-valuenow={0}
         onPointerDown={(e) => {
           if (empty || e.button !== 0) return;
@@ -132,7 +134,9 @@ export function Transport() {
             <i key={i} className={s.kind === 'leg' ? trip.stops[s.leg]?.modeToNext : 'edge'}
               style={{ left: `${(s.start / total) * 100}%`, width: `${((s.end - s.start) / total) * 100}%` }} />
           ))}
-          <b />
+          {colors.length ? <b className="tint">{tl.segments.map((s, i) => s.kind === 'leg' && (
+            <i key={i} style={{ left: `${(s.start / total) * 100}%`, width: `${((s.end - s.start) / total) * 100}%`, background: colors[s.leg] }} />
+          ))}</b> : <b />}
           {trip.stops.length * 16 < width && tl.segments.map((s) => s.kind === 'hold' && (
             <u key={s.stop} style={{ left: `${((s.start + s.end) / 2 / total) * 100}%` }} />
           ))}

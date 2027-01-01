@@ -9,17 +9,17 @@ let store: UseStore | undefined;
 const db = () => (store ??= createStore('tripwrap-audio', 'tracks'));
 
 export function trackNameFromFile(filename: string): string {
-  return filename.replace(/\.[^./\\]+$/, '').replace(/_+/g, ' ').trim() || 'Bài nhạc của bạn';
+  return filename.replace(/\.[^./\\]+$/, '').replace(/_+/g, ' ').trim() || 'Your track';
 }
 
 /** Returns a Vietnamese message when the file cannot be accepted, otherwise null. */
 export function checkTrackFile(file: { name: string; type: string; size: number }): string | null {
   // Some phones report an empty or video/mp4 type for m4a files, so the extension counts too.
   if (!file.type.startsWith('audio/') && !/\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(file.name)) {
-    return 'Tệp này không phải nhạc. Hãy chọn tệp mp3, m4a, wav hoặc ogg.';
+    return 'This isn’t a music file. Choose an mp3, m4a, wav or ogg.';
   }
-  if (file.size === 0) return 'Tệp này trống. Hãy chọn tệp khác.';
-  if (file.size > MAX_TRACK_BYTES) return 'Tệp nặng hơn 30 MB. Hãy chọn tệp nhỏ hơn hoặc cắt ngắn bài nhạc.';
+  if (file.size === 0) return 'This file is empty. Choose another one.';
+  if (file.size > MAX_TRACK_BYTES) return 'This file is over 30 MB. Choose a smaller one or trim it.';
   return null;
 }
 
@@ -35,7 +35,7 @@ export async function addUserTrack(file: File): Promise<UserTrack> {
     duration = buf.duration;
     if (!(duration > 0.2)) throw new Error('too short');
   } catch {
-    throw new Error('Trình duyệt không đọc được tệp này. Hãy thử lại với tệp mp3.');
+    throw new Error('Your browser can’t read this file. Try an mp3.');
   }
   const track: UserTrack = { id: `user:${uuid()}`, name: trackNameFromFile(file.name), duration };
   try {
@@ -43,7 +43,7 @@ export async function addUserTrack(file: File): Promise<UserTrack> {
     await update<UserTrack[]>(INDEX, (l) => [...(l ?? []), track], db());
   } catch {
     await del(track.id, db()).catch(() => undefined);
-    throw new Error('Không lưu được bài nhạc vì trình duyệt hết chỗ. Hãy xóa bớt nhạc đã thêm rồi thử lại.');
+    throw new Error('Browser storage is full. Delete some uploaded music and try again.');
   }
   return track;
 }

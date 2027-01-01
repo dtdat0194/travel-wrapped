@@ -1,20 +1,20 @@
 # Tripwrap
 
-Nhập các chuyến đi trong năm, xem chúng chạy trên quả địa cầu, thêm nhạc cho từng nơi rồi xuất thành video. Chạy hoàn toàn trong trình duyệt, không cần tài khoản.
+Enter the trips of your year, watch them play on a globe, add music to places and export a video. Runs entirely in the browser, no account needed.
 
-Trang đang chạy: https://dtdat0194.github.io/travel-wrapped/
+Live: https://dtdat0194.github.io/travel-wrapped/
 
 ```bash
 npm install
-npm run dev     # phát triển
-npm test        # kiểm thử
-npm run build   # tạo dist/
+npm run dev     # develop
+npm test        # test
+npm run build   # create dist/
 ```
 
-Push lên `main` là GitHub Actions tự đăng lên GitHub Pages. Đường dẫn trong bản build là tương đối nên đổi sang domain riêng không cần sửa code.
+Pushing to `main` publishes to GitHub Pages through GitHub Actions. Paths in the build are relative, so moving to a custom domain needs no code change.
 
-## Giấy phép dữ liệu
+## Data licences
 
-- Ảnh vệ tinh Sentinel-2 cloudless 2024 của EOX theo CC BY-NC-SA 4.0: **chỉ dùng phi thương mại**. Nếu thu tiền, đổi sang bản 2016 (CC BY 4.0) trong `src/engine/mapstyle.ts` hoặc mua giấy phép.
-- Bản đồ: OpenStreetMap, OpenFreeMap. Biên giới và thành phố: Natural Earth. Tìm kiếm: Photon, Nominatim. Đường xe: OSRM (máy chủ demo). Cờ: flag-icons (MIT).
-- Nhạc có sẵn là nhạc gốc của dự án, tạo bằng `scripts/music`. Nhạc người dùng tải lên chỉ nằm trong trình duyệt của họ.
+- Satellite imagery, Sentinel-2 cloudless 2024 by EOX, is CC BY-NC-SA 4.0: **non-commercial use only**. Before charging money, switch to the 2016 version (CC BY 4.0) in `src/engine/mapstyle.ts` or buy a licence.
+- Maps: OpenStreetMap, OpenFreeMap. Borders and cities: Natural Earth. Search: Photon, Nominatim. Driving routes: OSRM (demo server). Flags: flag-icons (MIT).
+- The built-in music is original to this project, made with `scripts/music`. Uploaded music stays in the user's browser.

@@ -269,5 +269,5 @@ function silent(b: AudioBuffer): boolean {
 export async function trackName(id: string): Promise<string> {
   const lib = TRACKS.find((t) => t.id === id);
   if (lib) return lib.name;
-  return (await listUserTracks()).find((t) => t.id === id)?.name ?? 'Bài nhạc đã bị xóa';
+  return (await listUserTracks()).find((t) => t.id === id)?.name ?? 'Deleted track';
 }

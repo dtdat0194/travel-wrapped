@@ -18,11 +18,15 @@ description: Design, motion, music and export rules for the Tripwrap app in this
 - Radius: 6 controls, 10 panels, 14 stage. One shadow level, only for things that float. 4px spacing grid.
 - One primary action per view (ink button; yellow is for selection, progress and play). Icons: lucide, 1.75 stroke, plus plane/car.
 - Touch targets at least 40px (44 on mobile). Visible focus ring. Respect `prefers-reduced-motion` in the UI.
-- Plain, short Vietnamese. Buttons say what they do. Errors say what to do next.
+- Plain, short English (US). Place and country names are in English, Vietnamese ones without diacritics; Vietnamese names stay searchable as aliases. Buttons say what they do. Errors say what to do next.
 
 ## Motion
 - Legs ease in-out; the camera leads the vehicle slightly and is gaussian-smoothed over the whole timeline.
 - UI motion 160-240ms, ease-out, opacity and transform only.
+
+## Route colors
+- `legColors()` in `src/engine/colors.ts` is the only source of route colors, for the video, the stop list and the scrub bar. Neighbouring routes must always be easy to tell apart, for any number of stops. A color picked by hand lives on the stop the route leaves (`lineColor`).
+- Routes that repeat the same pair of places are drawn side by side (`Leg.lane`), so there-and-back trips show both colors.
 
 ## Music
 - A stop's track starts on arrival and plays until the next stop that has one, with a 1.2s crossfade. One button per stop, one mute button for everything.

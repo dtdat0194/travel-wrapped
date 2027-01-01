@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { englishName } from '../data/places.ts';
 import { getRoute } from '../data/routing.ts';
 import { suggestTrack } from '../audio/library.ts';
 import { haversineKm } from '../engine/geo.ts';
@@ -32,11 +33,13 @@ export interface State {
   saveFailed: boolean;
 
   addPlaces(places: NewStop[]): void;
-  updateStop(id: string, patch: Partial<Pick<Stop, 'name' | 'date' | 'music'>>): void;
+  updateStop(id: string, patch: Partial<Pick<Stop, 'name' | 'date' | 'music' | 'lineColor'>>): void;
   removeStop(id: string): void;
   moveStop(from: number, to: number): void;
   setMode(index: number, mode: Mode): void;
   setAllModes(mode: Mode): void;
+  /** Forgets every hand-picked route color. */
+  resetRouteColors(): void;
   returnHome(): void;
   suggestMusic(): number;
   setTrip(patch: Partial<Pick<Trip, 'title' | 'year'>>): void;
@@ -61,17 +64,21 @@ export const point = (p: Place): LngLat => [p.lng, p.lat];
 
 export const blankTrip = (): Trip => ({
   id: uid(),
-  title: 'Hành trình của tôi',
+  title: 'My trip',
   year: recapYear(),
   stops: [],
   settings: { ...DEFAULT_SETTINGS },
   updatedAt: Date.now(),
 });
 
+/** Trips saved before the app was in English still hold Vietnamese built-in names. */
+let english = true;
+
 function load(): { trips: Trip[]; trip: Trip } {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { trips?: unknown[]; currentId?: string } | null;
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { trips?: unknown[]; currentId?: string; lang?: string } | null;
     const trips = (raw?.trips ?? []).map(cleanTrip).filter((t): t is Trip => t !== null);
+    english = !trips.length || raw?.lang === 'en';
     if (trips.length) return { trips, trip: trips.find((t) => t.id === raw?.currentId) ?? trips[0] };
   } catch { /* first visit, blocked storage or damaged data: start clean */ }
   const trip = blankTrip();
@@ -154,7 +161,7 @@ export const useStore = create<State>()((set, get) => {
       if (!stop) return;
       edit((t) => ({ stops: t.stops.filter((s) => s.id !== id) }));
       set({ insertAt: null });
-      get().toast(`Đã xoá ${stop.name}`, { action: { label: 'Hoàn tác', run: () => get().undo() } });
+      get().toast(`Deleted ${stop.name}`, { action: { label: 'Undo', run: () => get().undo() } });
     },
     moveStop: (from, to) => {
       const n = get().trip.stops.length;
@@ -169,6 +176,7 @@ export const useStore = create<State>()((set, get) => {
     setMode: (index, mode) =>
       edit((t) => ({ stops: t.stops.map((s, i) => (i === index ? { ...s, modeToNext: mode } : s)) })),
     setAllModes: (mode) => edit((t) => ({ stops: t.stops.map((s) => ({ ...s, modeToNext: mode })) })),
+    resetRouteColors: () => edit((t) => ({ stops: t.stops.map(({ lineColor: _, ...s }) => s) })),
     returnHome: () => {
       const first = get().trip.stops[0];
       if (!first) return;
@@ -210,7 +218,7 @@ export const useStore = create<State>()((set, get) => {
     newTrip: () => { const t = blankTrip(); open(t, [t, ...get().trips]); },
     openTrip: (id) => { const t = get().trips.find((x) => x.id === id); if (t) open(t); },
     duplicateTrip: () => {
-      const t = { ...get().trip, id: uid(), title: `${get().trip.title} (bản sao)`.slice(0, 120), updatedAt: Date.now() };
+      const t = { ...get().trip, id: uid(), title: `${get().trip.title} (copy)`.slice(0, 120), updatedAt: Date.now() };
       open(t, [t, ...get().trips]);
     },
     deleteTrip: (id) => {
@@ -292,6 +300,29 @@ function syncRoutes() {
 useStore.subscribe((s, prev) => { if (s.trip.stops !== prev.trip.stops) syncRoutes(); });
 syncRoutes();
 
+/* ---------- one-time move of saved trips to English ---------- */
+
+const TITLES: Record<string, string> = { 'Hành trình của tôi': 'My trip', 'Một năm rong ruổi': 'A year on the move' };
+
+export async function moveToEnglish() {
+  if (english) return;
+  const names = new Map<string, string>();
+  for (const s of useStore.getState().trips.flatMap((t) => t.stops)) {
+    const name = await englishName(s);
+    if (name === undefined) return; // city list not loaded: try again next visit
+    if (name !== s.name) names.set(`${s.id}|${s.name}`, name);
+  }
+  english = true;
+  const move = (t: Trip): Trip => ({
+    ...t, title: TITLES[t.title] ?? t.title,
+    stops: t.stops.map((s) => { const name = names.get(`${s.id}|${s.name}`); return name ? { ...s, name } : s; }),
+  });
+  useStore.setState((s) => {
+    const trips = s.trips.map(move);
+    return { trips, trip: trips.find((t) => t.id === s.trip.id) ?? s.trip, past: s.past.map(move), future: s.future.map(move) };
+  });
+}
+
 /* ---------- autosave ---------- */
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -301,12 +332,12 @@ export function saveNow() {
   saveTimer = undefined;
   const { trips, trip, saveFailed } = useStore.getState();
   try {
-    localStorage.setItem(KEY, JSON.stringify({ trips, currentId: trip.id }));
+    localStorage.setItem(KEY, JSON.stringify({ trips, currentId: trip.id, ...(english && { lang: 'en' }) }));
     if (saveFailed) useStore.setState({ saveFailed: false });
   } catch {
     if (!saveFailed) {
       useStore.setState({ saveFailed: true });
-      useStore.getState().toast('Trình duyệt hết chỗ lưu. Hãy tải tệp hành trình về máy để không mất dữ liệu.', { tone: 'error' });
+      useStore.getState().toast('Browser storage is full. Download the trip file so you keep your work.', { tone: 'error' });
     }
   }
 }
@@ -318,3 +349,5 @@ useStore.subscribe((s, prev) => {
   }
 });
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
+
+void moveToEnglish();

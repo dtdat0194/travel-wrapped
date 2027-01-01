@@ -3,6 +3,7 @@ import { ClipboardList, CornerUpLeft, MapPin, Music } from 'lucide-react';
 import { sampleTrip } from '../data/sample.ts';
 import { useStore } from '../store/store.ts';
 import type { Mode } from '../types.ts';
+import { plural } from './format.ts';
 import { ICON, ModeIcon, Segmented } from './kit.tsx';
 import { refreshUserTracks } from './music.ts';
 import { PasteDialog } from './PasteDialog.tsx';
@@ -25,8 +26,8 @@ export function TripPanel({ onSearchFocus }: { onSearchFocus?: () => void }) {
 
   const suggest = () => {
     const n = suggestMusic();
-    toast(n ? `Đã thêm nhạc cho ${n} điểm` : 'Hành trình đã có đủ nhạc',
-      n ? { action: { label: 'Hoàn tác', run: () => useStore.getState().undo() } } : undefined);
+    toast(n ? `Music added to ${plural(n, 'stop')}` : 'This trip already has music',
+      n ? { action: { label: 'Undo', run: () => useStore.getState().undo() } } : undefined);
   };
 
   return (
@@ -34,33 +35,33 @@ export function TripPanel({ onSearchFocus }: { onSearchFocus?: () => void }) {
       <div className="trip-top">
         <PlaceSearch onPasteList={setPaste} onFocus={onSearchFocus} />
         <div className="trip-ways">
-          <button aria-pressed={mapPick} onClick={() => setMapPick(!mapPick)}><MapPin {...ICON} size={16} />Chọn trên bản đồ</button>
-          <button onClick={() => setPaste('')}><ClipboardList {...ICON} size={16} />Dán danh sách</button>
+          <button aria-pressed={mapPick} onClick={() => setMapPick(!mapPick)}><MapPin {...ICON} size={16} />Pick on map</button>
+          <button onClick={() => setPaste('')}><ClipboardList {...ICON} size={16} />Paste a list</button>
         </div>
       </div>
       {stops.length > 0 && (
         <div className="trip-head">
-          <span>{stops.length} điểm</span>
+          <span>{plural(stops.length, 'stop')}</span>
           {legs.length > 0 && (
             <div className="bulk">
-              <span>Tất cả</span>
-              <Segmented className="seg-mode" label="Tất cả các chặng" value={all} onChange={setAllModes}
-                options={[{ value: 'flight', label: <ModeIcon mode="flight" />, title: 'Tất cả đi máy bay' }, { value: 'car', label: <ModeIcon mode="car" />, title: 'Tất cả đi ô tô' }]} />
+              <span>All</span>
+              <Segmented className="seg-mode" label="All routes" value={all} onChange={setAllModes}
+                options={[{ value: 'flight', label: <ModeIcon mode="flight" />, title: 'All by plane' }, { value: 'car', label: <ModeIcon mode="car" />, title: 'All by car' }]} />
             </div>
           )}
-          <button className="btn btn-small" onClick={suggest}><Music {...ICON} size={15} />Gợi ý nhạc</button>
+          <button className="btn btn-small" onClick={suggest}><Music {...ICON} size={15} />Suggest music</button>
         </div>
       )}
       <div className="scroll">
         {stops.length === 0 && (
           <div className="trip-empty">
-            <p>Gõ tên một nơi, nhấn Enter, rồi gõ tiếp nơi sau. Bạn có thể thêm bao nhiêu điểm tuỳ thích.</p>
-            <button className="btn" onClick={() => useStore.getState().loadSample(sampleTrip())}>Xem hành trình mẫu</button>
+            <p>Type a place, press Enter, then type the next one. Add as many stops as you like.</p>
+            <button className="btn" onClick={() => useStore.getState().loadSample(sampleTrip())}>See a sample trip</button>
           </div>
         )}
         <StopList key={tripId} />
         {away && (
-          <button className="home" onClick={returnHome}><CornerUpLeft {...ICON} size={16} /><span>Về điểm đầu: {first.name}</span></button>
+          <button className="home" onClick={returnHome}><CornerUpLeft {...ICON} size={16} /><span>Return to start: {first.name}</span></button>
         )}
       </div>
       {paste !== null && <PasteDialog initial={paste} onClose={() => setPaste(null)} />}

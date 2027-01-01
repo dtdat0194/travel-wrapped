@@ -7,15 +7,15 @@ export { parsePlaceList } from './text';
 const MAX = 8;
 
 // ---------------------------------------------------------------- countries
-const SHORT: Record<string, string> = { HK: 'Hồng Kông', MO: 'Ma Cao', TW: 'Đài Loan', US: 'Mỹ', GB: 'Anh', AE: 'UAE', CD: 'CHDC Congo', XK: 'Kosovo' };
+const SHORT: Record<string, string> = { HK: 'Hong Kong', MO: 'Macau', TW: 'Taiwan', CD: 'DR Congo', XK: 'Kosovo' };
 const names = (lang: string) => { try { return new Intl.DisplayNames([lang], { type: 'region', fallback: 'none' }); } catch { return null; } };
 const viNames = names('vi'), enNames = names('en');
 const lookup = (d: Intl.DisplayNames | null, iso: string) => { try { return d?.of(iso) ?? ''; } catch { return ''; } };
 
-/** Vietnamese country name, '' for an unknown code. */
+/** English country name, '' for an unknown code. */
 export function countryName(iso2: string): string {
   const iso = iso2.toUpperCase();
-  return SHORT[iso] ?? lookup(viNames, iso);
+  return SHORT[iso] ?? lookup(enNames, iso);
 }
 const countryKeys = new Map<string, string[]>();
 function countryMatches(iso: string, folded: string): boolean {
@@ -85,15 +85,25 @@ function fixCountry(cc: string | undefined, ...context: (string | undefined)[]):
   if (/taiwan|đài loan|臺灣|台灣|台湾/i.test(s)) return 'TW';
   return iso;
 }
-const EN_VN: Record<string, string> = { 'ho chi minh city': 'TP. Hồ Chí Minh', 'da nang': 'Đà Nẵng', 'hai phong': 'Hải Phòng', haiphong: 'Hải Phòng', hanoi: 'Hà Nội', 'ha noi': 'Hà Nội', 'can tho': 'Cần Thơ' };
-const tidy = (s: string) => EN_VN[fold(s)] ?? s.trim()
+/** Vietnamese letters only; é, ö or ç in other languages stay. */
+const VIETNAMESE = /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+/** "Đà Lạt" -> "Da Lat", the way English maps write it. */
+export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+const ENGLISH: Record<string, string> = { 'ho chi minh': 'Ho Chi Minh City', 'tp ho chi minh': 'Ho Chi Minh City', 'ho chi minh city': 'Ho Chi Minh City', 'ha noi': 'Hanoi', haiphong: 'Hai Phong' };
+const tidy = (s: string, country = '') => {
+  const t = trim(s);
+  if (ENGLISH[fold(t)]) return ENGLISH[fold(t)];
+  if (country !== 'VN' && !VIETNAMESE.test(t)) return t;
+  return plain(t).replace(/ (?:City|Province|District|Ward|Commune)$/, '');
+};
+const trim = (s: string) => s.trim()
   .replace(/^([^,]+)(?:,[^,]*){2,}$/u, '$1') // a whole address typed into the name
-  .replace(/^(?:Thành phố|TP\.?)\s+Hồ Chí Minh$/iu, 'TP. Hồ Chí Minh')
+  .replace(/^(?:Thành phố|TP\.?)\s+Hồ Chí Minh$/iu, 'Hồ Chí Minh')
   .replace(/^(?:Thành phố|Thị xã|Thị trấn|Xã|Phường|Tỉnh|Huyện)\s+(?=\p{L})/u, '');
 /** Regions worth showing next to the country: cleaned, without "Hong Kong, Hồng Kông" or names in a script the reader may not know. */
 const regions = (country: string, parts: (string | undefined)[]) => {
   const own = [countryName(country), lookup(enNames, country), { HK: 'Hong Kong', MO: 'Macau', TW: 'Taiwan' }[country] ?? ''].map(fold);
-  return parts.map(p => p && tidy(p)).filter(p => p && /\p{Script=Latin}/u.test(p) && !own.includes(fold(p)));
+  return parts.map(p => p && tidy(p, country)).filter(p => p && /\p{Script=Latin}/u.test(p) && !own.includes(fold(p)));
 };
 const settle = (...parts: (string | undefined)[]) => {
   const out: string[] = [];
@@ -132,7 +142,7 @@ function tierOf(key = '', value = ''): Tier {
 function photonHit({ properties: p, geometry }: PhotonFeature): Hit | null {
   if (!p.name) return null;
   const country = fixCountry(p.countrycode, p.state, p.county, p.city, p.name);
-  const name = tidy(p.name), tier = tierOf(p.osm_key, p.osm_value);
+  const name = tidy(p.name, country), tier = tierOf(p.osm_key, p.osm_value);
   const area = regions(country, [p.city ?? (tier ? p.district : undefined) ?? p.county, p.state]);
   const detail = settle(name, ...area, countryName(country)).slice(1).slice(-3).join(', ');
   return { place: { name, detail: detail || countryName(country), country, lng: geometry.coordinates[0], lat: geometry.coordinates[1] }, tier };
@@ -143,22 +153,10 @@ async function photonSearch(q: string, near: LngLat | undefined, signal?: AbortS
   const key = fold(q) + bias, hit = cache.get(key);
   if (hit) return hit;
   const url = `${PHOTON}/api?q=${encodeURIComponent(q)}&limit=12${bias}`;
-  // English names first: the default response gives 京都市 for Kyoto. Vietnam alone is then re-read for its own spelling.
+  // English names: the default response gives 京都市 for Kyoto.
   const features = (await getJson<PhotonResult>(`${url}&lang=en`, { signal })).features ?? [];
-  let complete = true;
-  if (features.some(f => f.properties.countrycode === 'VN')) {
-    try {
-      const id = (p: PhotonProps) => `${p.osm_type}${p.osm_id}`;
-      const local = (await getJson<PhotonResult>(url, { signal })).features ?? [];
-      const byId = new Map(local.map(f => [id(f.properties), f]));
-      features.forEach((f, i) => { if (f.properties.countrycode === 'VN') features[i] = byId.get(id(f.properties)) ?? f; });
-    } catch (e) {
-      if (signal?.aborted) throw e;
-      complete = false; // English spelling is still usable
-    }
-  }
   const hits = features.map(photonHit).filter(h => h !== null);
-  if (complete) remember(key, hits);
+  remember(key, hits);
   return hits;
 }
 
@@ -211,13 +209,13 @@ export async function searchDeep(q: string, signal?: AbortSignal): Promise<Place
   nextSlot = at + 1000;
   if (at > now) await sleep(at - now, signal);
   const items = await getJson<NominatimItem[]>(
-    `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=vi&limit=${MAX}&q=${encodeURIComponent(q.trim())}`,
+    `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=en&limit=${MAX}&q=${encodeURIComponent(q.trim())}`,
     { signal, timeout: 10000, retryDelay: 1100 });
   const out: Place[] = [];
   for (const it of items) {
     const a = it.address ?? {}, iso = (a['ISO3166-2-lvl3'] ?? a['ISO3166-2-lvl4'] ?? '').match(/^CN-(HK|MO|TW)$/)?.[1];
     const country = iso ?? fixCountry(a.country_code, a.state, a.region, a.city, it.display_name);
-    const name = tidy(it.name || it.display_name.split(',')[0]);
+    const name = tidy(it.name || it.display_name.split(',')[0], country);
     const detail = settle(name, ...regions(country, [a.city ?? a.town ?? a.county, a.state]), countryName(country)).slice(1).join(', ');
     const place = { name, detail, country, lng: +it.lon, lat: +it.lat };
     if (!out.some(o => fold(o.name) === fold(name) && km(o, place) < 5)) out.push(place);
@@ -225,6 +223,15 @@ export async function searchDeep(q: string, signal?: AbortSignal): Promise<Place
   deepCache.set(key, out);
   if (deepCache.size > 50) deepCache.delete(deepCache.keys().next().value!);
   return out.map(p => ({ ...p }));
+}
+
+/** English name for a stop saved under a built-in Vietnamese city name; any other name is returned as it is. Undefined when the list cannot load. */
+export async function englishName(p: Place): Promise<string | undefined> {
+  const list = await loadCities();
+  if (!list.length) return undefined;
+  const f = fold(p.name);
+  // keys[1] is the former display name.
+  return list.find(c => c.place.country === p.country && (c.keys[0] === f || c.keys[1] === f) && km(c.place, p) < 40)?.place.name ?? p.name;
 }
 
 // ---------------------------------------------------------------- reverse
@@ -249,12 +256,9 @@ async function countryAt(at: LngLat): Promise<string> {
 /** Names a point picked on the map. Keeps the exact point. Never throws. */
 export async function reversePlace([x, lat]: LngLat): Promise<Place> {
   const lng = x >= -180 && x <= 180 ? x : ((x + 180) % 360 + 360) % 360 - 180, here: LngLat = [lng, lat];
-  const inVietnam = lng > 102 && lng < 110 && lat > 8 && lat < 23.5;
-  const ask = (lang: string) => getJson<PhotonResult>(`${PHOTON}/reverse?lon=${lng.toFixed(5)}&lat=${lat.toFixed(5)}&radius=20${lang}`)
+  const ask = getJson<PhotonResult>(`${PHOTON}/reverse?lon=${lng.toFixed(5)}&lat=${lat.toFixed(5)}&radius=20&lang=en`)
     .then(r => r.features?.[0]?.properties, () => undefined);
-  const [list, first] = await Promise.all([loadCities(), ask(inVietnam ? '' : '&lang=en')]);
-  let p = first;
-  if (inVietnam && p && p.countrycode !== 'VN') p = await ask('&lang=en') ?? p; // the box also covers parts of Laos, Cambodia, Thailand, China
+  const [list, p] = await Promise.all([loadCities(), ask]);
 
   const country = p ? fixCountry(p.countrycode, p.state, p.county, p.city, p.name) : await countryAt(here);
   let near: City | undefined, best = p ? 6 : 25;
@@ -268,6 +272,6 @@ export async function reversePlace([x, lat]: LngLat): Promise<Place> {
   const name = near?.place.name ?? (p && (p.city ?? settlement ?? p.district ?? p.locality ?? p.county ?? p.name ?? p.state));
   if (!name) return { name: `${lat.toFixed(3)}, ${lng.toFixed(3)}`, detail: countryName(country), country, lng, lat };
   const iso = country || near?.place.country || '';
-  const clean = tidy(name);
+  const clean = tidy(name, iso);
   return { name: clean, detail: settle(clean, ...regions(iso, [p?.state]), countryName(iso)).slice(1).join(', ') || countryName(iso), country: iso, lng, lat };
 }

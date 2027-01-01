@@ -10,11 +10,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     if (!this.state.failed) return this.props.children;
     return (
       <main className="crash">
-        <h1>Trang gặp lỗi</h1>
-        <p>Hành trình của bạn vẫn còn trong trình duyệt. Hãy tải một bản về máy cho chắc, rồi mở lại trang.</p>
+        <h1>Something went wrong</h1>
+        <p>Your trip is still saved in this browser. Download a copy to be safe, then reload.</p>
         <div>
-          <button className="btn btn-primary" onClick={() => location.reload()}>Mở lại trang</button>
-          <button className="btn" onClick={() => saveTripFile(useStore.getState().trip)}>Tải tệp hành trình</button>
+          <button className="btn btn-primary" onClick={() => location.reload()}>Reload page</button>
+          <button className="btn" onClick={() => saveTripFile(useStore.getState().trip)}>Download trip file</button>
         </div>
       </main>
     );

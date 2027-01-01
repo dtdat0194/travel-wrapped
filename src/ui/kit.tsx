@@ -109,7 +109,7 @@ export function Dialog({ title, onClose, children, footer, className = '', locke
       <div className="dialog-in">
         <header>
           <h2 id="dialog-title">{title}</h2>
-          {!locked && <button className="btn-icon" aria-label="Đóng" onClick={onClose}><X {...ICON} /></button>}
+          {!locked && <button className="btn-icon" aria-label="Close" onClick={onClose}><X {...ICON} /></button>}
         </header>
         <div className="dialog-body">{children}</div>
         {footer && <footer>{footer}</footer>}

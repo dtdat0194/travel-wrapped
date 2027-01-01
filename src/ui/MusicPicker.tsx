@@ -36,7 +36,7 @@ export function MusicPicker({ stop, index, anchor, onClose }: { stop: Stop; inde
       await refreshUserTracks();
       pick(t.id);
     } catch (e) {
-      toast(e instanceof Error && e.message ? e.message : 'Không đọc được tệp này. Hãy thử lại với tệp mp3.', { tone: 'error' });
+      toast(e instanceof Error && e.message ? e.message : 'This file couldn’t be read. Try an mp3.', { tone: 'error' });
       setBusy(false);
     }
   };
@@ -49,7 +49,7 @@ export function MusicPicker({ stop, index, anchor, onClose }: { stop: Stop; inde
 
   const row = (t: Item) => (
     <li key={t.id} data-on={stop.music === t.id || undefined}>
-      <button className="track-play" aria-label={playing === t.id ? `Dừng ${t.name}` : `Nghe thử ${t.name}`} onClick={() => listen(t.id)}>
+      <button className="track-play" aria-label={playing === t.id ? `Stop ${t.name}` : `Preview ${t.name}`} onClick={() => listen(t.id)}>
         {playing === t.id ? <Square size={12} fill="currentColor" strokeWidth={0} aria-hidden /> : <Play size={14} fill="currentColor" strokeWidth={0} aria-hidden />}
       </button>
       <button className="track-pick" aria-pressed={stop.music === t.id} onClick={() => pick(t.id)}>
@@ -57,29 +57,29 @@ export function MusicPicker({ stop, index, anchor, onClose }: { stop: Stop; inde
         <span className="two"><b>{t.name}</b><small>{t.sub}</small></span>
         {stop.music === t.id && <Check {...ICON} />}
       </button>
-      {t.own && <button className="btn-icon" aria-label={`Xoá ${t.name} khỏi trình duyệt`} onClick={() => remove(t.id)}><Trash2 {...ICON} size={16} /></button>}
+      {t.own && <button className="btn-icon" aria-label={`Delete ${t.name} from this browser`} onClick={() => remove(t.id)}><Trash2 {...ICON} size={16} /></button>}
     </li>
   );
 
   return (
-    <Popover anchor={anchor} onClose={onClose} label={`Nhạc cho ${stop.name}`} className="pop-music">
+    <Popover anchor={anchor} onClose={onClose} label={`Music for ${stop.name}`} className="pop-music">
       <header className="pop-head">
-        <div className="two"><b>Nhạc khi tới {stop.name}</b><small>Phát đến điểm có nhạc kế tiếp</small></div>
-        <button className="btn-icon" aria-label="Đóng" onClick={onClose}><X {...ICON} /></button>
+        <div className="two"><b>Music on arrival in {stop.name}</b><small>Plays until the next stop with music</small></div>
+        <button className="btn-icon" aria-label="Close" onClick={onClose}><X {...ICON} /></button>
       </header>
       {suggestedName && suggested !== stop.music && (
         <button className="suggest" data-autofocus onClick={() => pick(suggested)}>
-          <Sparkles {...ICON} /><span>Gợi ý cho nơi này: <b>{suggestedName}</b></span>
+          <Sparkles {...ICON} /><span>Suggested here: <b>{suggestedName}</b></span>
         </button>
       )}
       <div className="tracks">
-        {own.length > 0 && <><h3>Nhạc của bạn</h3><ul>{own.map((t) => row({ id: t.id, name: t.name, sub: clock(t.duration), color: USER_COLOR, own: true }))}</ul></>}
-        {own.length > 0 && <h3>Có sẵn</h3>}
+        {own.length > 0 && <><h3>Your music</h3><ul>{own.map((t) => row({ id: t.id, name: t.name, sub: clock(t.duration), color: USER_COLOR, own: true }))}</ul></>}
+        {own.length > 0 && <h3>Built in</h3>}
         <ul>{TRACKS.map((t) => row({ id: t.id, name: t.name, sub: `${t.mood} · ${clock(t.duration)}`, color: t.color }))}</ul>
       </div>
       <footer className="pop-foot">
-        <button className="btn" disabled={busy} onClick={() => file.current?.click()}><Upload {...ICON} size={16} />{busy ? 'Đang đọc tệp…' : 'Tải nhạc của bạn lên'}</button>
-        {stop.music && <button className="btn btn-quiet" onClick={() => pick(undefined)}>Bỏ nhạc</button>}
+        <button className="btn" disabled={busy} onClick={() => file.current?.click()}><Upload {...ICON} size={16} />{busy ? 'Reading file…' : 'Upload your music'}</button>
+        {stop.music && <button className="btn btn-quiet" onClick={() => pick(undefined)}>Remove music</button>}
         <input ref={file} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
       </footer>
     </Popover>

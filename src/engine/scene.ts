@@ -2,6 +2,7 @@ import type { Route, Settings, Stop, Timeline, Trip, TripStats } from '../types.
 import { STAGE } from '../types.ts';
 import { angleBetween, clamp, cross, dot, EARTH_KM, greatCircle, lerp, normalize, smoothstep, toLngLat, toVec, type Vec3 } from './geo.ts';
 import type { View } from './projection.ts';
+import { legColors } from './colors.ts';
 import { buildTimeline, computeStats, legKm } from './timeline.ts';
 
 export interface Leg {
@@ -10,6 +11,9 @@ export interface Leg {
   mode: 'flight' | 'car';
   km: number;
   direct: boolean;
+  color: string;
+  /** Sideways shift in line widths, to the right of travel, so there-and-back routes show both colors. */
+  lane: number;
   pts: Vec3[];
   alts: number[];
   /** Cumulative share of the length at each point, 0..1. */
@@ -46,6 +50,14 @@ export class Scene {
     this.timeline = buildTimeline(trip, routes);
     this.stats = computeStats(trip, routes);
     const pos = this.stops.map((s) => toVec([s.lng, s.lat]));
+    const colors = legColors(this.stops, this.settings);
+    const spot = (s: Stop) => `${s.lng.toFixed(2)},${s.lat.toFixed(2)}`;
+    const trips = new Map<string, number>();
+    for (let i = 0; i + 1 < this.stops.length; i++) {
+      const key = `${spot(this.stops[i])}>${spot(this.stops[i + 1])}`;
+      trips.set(key, (trips.get(key) ?? 0) + 1);
+    }
+    const used = new Map<string, number>();
     let km = 0;
     for (const seg of this.timeline.segments) {
       if (seg.kind !== 'leg') continue;
@@ -63,13 +75,17 @@ export class Scene {
       for (let j = 0; j < at.length; j++) at[j] /= total;
       const lift = mode === 'flight' ? Math.min(angleBetween(pos[i], pos[i + 1]) * 0.11, 0.16) : 0;
       const len = legKm(trip, routes, i);
+      const key = `${spot(a)}>${spot(b)}`;
+      const nth = used.get(key) ?? 0;
+      used.set(key, nth + 1);
+      const shared = this.settings.routeColors && (trips.get(key)! > 1 || trips.has(`${spot(b)}>${spot(a)}`));
       this.kmBefore.push(km);
       km += len;
-      this.legs.push({ from: i, to: i + 1, mode, km: len, direct: !!routes[i]?.direct, pts, at, alts: at.map((u) => lift * 4 * u * (1 - u)), start: seg.start, end: seg.end });
+      this.legs.push({ from: i, to: i + 1, mode, km: len, direct: !!routes[i]?.direct, color: colors[i], lane: shared ? 0.5 + (nth % 3) : 0, pts, at, alts: at.map((u) => lift * 4 * u * (1 - u)), start: seg.start, end: seg.end });
     }
     const seen = new Map<string, Marker>();
     this.stops.forEach((s, i) => {
-      const key = `${s.lng.toFixed(2)},${s.lat.toFixed(2)}`;
+      const key = spot(s);
       const t = this.timeline.arrivals[i];
       const m = seen.get(key);
       if (m) { m.visits.push(i); m.name = s.name; } else {
@@ -184,6 +200,8 @@ export class Scene {
     const sigma = 0.3 / STEP;
     const reach = Math.ceil(sigma * 2.6);
     const weights = Array.from({ length: reach * 2 + 1 }, (_, i) => Math.exp(-((i - reach) ** 2) / (2 * sigma * sigma)));
+    const open = timeline.segments.find((s) => s.kind === 'intro')?.end ?? -1;
+    const close = timeline.segments.find((s) => s.kind === 'outro')?.start ?? timeline.duration + 1;
     this.cams = samples.map((_, i) => {
       const out: Cam = { v: [0, 0, 0], s: 0, pitch: 0, bearing: 0, ox: 0, oy: 0 };
       let sum = 0;
@@ -196,6 +214,22 @@ export class Scene {
       }
       out.v = normalize(out.v);
       out.s /= sum; out.pitch /= sum; out.bearing /= sum; out.ox /= sum; out.oy /= sum;
+      // Smoothing blends in places a fast flight has yet to reach; hold the vehicle inside the frame.
+      const time = i * STEP;
+      const grip = settings.camera === 'overview' ? 0 : smoothstep(open, open + 0.8, time) * (1 - smoothstep(close - 0.9, close - 0.1, time));
+      if (grip > 0) {
+        const leg = legs[this.legAt(time)];
+        const { p: here, alt } = leg ? this.pointOn(leg, this.progress(leg, time)) : { p: pos[this.stopAt(time)], alt: 0 };
+        const away = angleBetween(here, out.v) * EARTH_KM;
+        const limit = (0.3 * min) / 2 ** out.s;
+        const keep = away > 1e-6 ? (limit * Math.tanh(away / limit)) / away : 1;
+        const f = (1 - keep) * grip;
+        out.v = normalize([0, 1, 2].map((j) => lerp(out.v[j], here[j], f)) as Vec3);
+        // A climbing plane rises on a tilted map: slide the picture down by what the frame cannot take.
+        const rise = alt * EARTH_KM * 2 ** out.s * Math.sin((out.pitch * Math.PI) / 180);
+        const room = 0.16 * h;
+        out.oy += (rise - room * Math.tanh(rise / room)) * grip;
+      }
       return out;
     });
   }

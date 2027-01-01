@@ -27,6 +27,7 @@ function cleanSettings(v: unknown): Settings {
     ratio: oneOf(s.ratio, ['9:16', '16:9', '1:1', '4:5'], d.ratio),
     mapStyle: oneOf(s.mapStyle, ['satellite', 'light', 'dark', 'color', 'terrain'], d.mapStyle),
     lineColor: color(s.lineColor, d.lineColor),
+    routeColors: bool('routeColors'),
     lineWidth: num(s.lineWidth, 1, 6) ?? d.lineWidth,
     vehicleScale: num(s.vehicleScale, 0.6, 1.8) ?? d.vehicleScale,
     vehicleColor: color(s.vehicleColor, d.vehicleColor),
@@ -55,6 +56,8 @@ function cleanStop(v: unknown, seen: Set<string>): Stop | null {
   };
   const detail = text(v.detail, 200);
   if (detail) stop.detail = detail;
+  const line = color(v.lineColor, '');
+  if (line) stop.lineColor = line.toUpperCase();
   const date = validDate(v.date);
   if (date) stop.date = date;
   if (typeof v.music === 'string' && /^(lib|user):[\w-]{1,80}$/.test(v.music)) stop.music = v.music;
@@ -69,7 +72,7 @@ export function cleanTrip(v: unknown): Trip | null {
   if (v.stops.length > 0 && stops.length === 0) return null;
   return {
     id: text(v.id, 64) || uid(),
-    title: text(v.title, 120) || 'Hành trình của tôi',
+    title: text(v.title, 120) || 'My trip',
     year: Math.round(num(v.year, 1900, 2200) ?? new Date().getFullYear()),
     stops,
     settings: cleanSettings(v.settings),

@@ -1,5 +1,5 @@
 // Builds public/data and public/flags.
-// node scripts/data/build.mjs <ne_10m_populated_places.geojson> <ne_50m_admin_0_countries.geojson> <flag-icons package dir>
+// node scripts/data/build.mjs <ne_10m_populated_places.geojson> [<ne_50m_admin_0_countries.geojson> <flag-icons package dir>]
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +28,7 @@ for (const { properties: p, geometry: g } of JSON.parse(readFileSync(places, 'ut
   const fix = FIX[`${iso}:${en}`];
   if (fix) { aliases.add(vi); vi = fix[0]; fix.slice(1).forEach(a => aliases.add(a)); }
   const pop = Math.max(p.POP_MAX, 100);
-  rows.push({ name: vi, iso, lng: g.coordinates[0], lat: g.coordinates[1], rank: Math.round(Math.log10(pop) * 10) + (p.ADM0CAP ? 5 : 0), aliases, region: /^[^?]+$/.test(p.ADM1NAME ?? '') && p.ADM1NAME !== raw ? p.ADM1NAME : '' });
+  rows.push({ name: vi, en, iso, lng: g.coordinates[0], lat: g.coordinates[1], rank: Math.round(Math.log10(pop) * 10) + (p.ADM0CAP ? 5 : 0), aliases, region: /^[^?]+$/.test(p.ADM1NAME ?? '') && p.ADM1NAME !== raw ? p.ADM1NAME : '' });
 }
 for (const [name, iso, lng, lat, rank, ...al] of EXTRA) {
   const i = rows.findIndex(r => r.iso === iso && fold(r.name) === fold(name) && Math.hypot(r.lng - lng, r.lat - lat) < 0.5);
@@ -46,6 +46,19 @@ for (const r of rows) {
   }
   count.set(k, (count.get(k) ?? 0) + 1);
 }
+// Names are shown in English; every Vietnamese name stays searchable as an alias.
+const LOCAL = new Set(['CN', 'HK', 'MO', 'TW', 'KP', 'LA', 'KH']);
+const VIETNAMESE = /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+const CITY = { 'TP. Hồ Chí Minh': 'Ho Chi Minh City', 'Hà Nội': 'Hanoi', 'Bà Nà': 'Ba Na Hills' };
+for (const r of rows) {
+  const old = r.name;
+  if (r.iso === 'VN') r.name = CITY[old] ?? plain(old);
+  else if (LOCAL.has(r.iso)) r.name = r.en ?? [old, ...r.aliases].find(a => !VIETNAMESE.test(a) && a !== 'Ma Cao') ?? old;
+  r.aliases = new Set([old, ...r.aliases]);
+}
+count.clear();
+for (const r of rows) count.set(r.iso + fold(r.name), (count.get(r.iso + fold(r.name)) ?? 0) + 1);
 const out = rows.map(r => {
   const seen = new Set([fold(r.name)]), al = [];
   for (const a of r.aliases) { const f = fold(a); if (f && !seen.has(f)) { seen.add(f); al.push(a); } }
@@ -57,6 +70,8 @@ const out = rows.map(r => {
 });
 writeFileSync(join(pub, 'data/cities.json'), JSON.stringify(out));
 console.log('cities', out.length);
+
+if (!countries) process.exit(0);
 
 // ---- countries: one feature per ISO code
 const r2 = n => Math.round(n * 100) / 100;

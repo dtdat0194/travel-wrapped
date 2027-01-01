@@ -60,23 +60,23 @@ describe('search', () => {
     mockFetch(offline);
     const { searchPlaces } = await load();
     const top = async (q: string) => (await searchPlaces(q))[0];
-    expect(await top('da lat')).toMatchObject({ name: 'Đà Lạt', country: 'VN', detail: 'Việt Nam' });
-    for (const [q, name] of [['saigon', 'TP. Hồ Chí Minh'], ['hanoi', 'Hà Nội'], ['ha n', 'Hà Nội'], ['nhatrang', 'Nha Trang'], ['luan don', 'London'],
-      ['beijing', 'Bắc Kinh'], ['hong kong', 'Hồng Kông'], ['Paris, France', 'Paris'], ['phu quoc', 'Phú Quốc'], ['nhật bản', 'Tokyo']]) expect((await top(q)).name).toBe(name);
+    expect(await top('da lat')).toMatchObject({ name: 'Da Lat', country: 'VN', detail: 'Vietnam' });
+    for (const [q, name] of [['saigon', 'Ho Chi Minh City'], ['hanoi', 'Hanoi'], ['Hà Nội', 'Hanoi'], ['ha n', 'Hanoi'], ['nhatrang', 'Nha Trang'], ['luan don', 'London'],
+      ['beijing', 'Beijing'], ['bắc kinh', 'Beijing'], ['trương gia giới', 'Zhangjiajie'], ['hong kong', 'Hong Kong'], ['Paris, France', 'Paris'], ['phu quoc', 'Phu Quoc'], ['nhật bản', 'Tokyo']]) expect((await top(q)).name).toBe(name);
     expect((await searchPlaces('san')).length).toBe(8);
   }, 20000);
-  it('merges Photon, uses Vietnamese names for VN, dedupes and puts POIs last', async () => {
+  it('merges Photon, uses English names, dedupes and puts POIs last', async () => {
     const vn = { osm_type: 'N', countrycode: 'VN', state: 'Da Nang' };
     mockFetch(u => u.searchParams.get('lang') === 'en'
       ? { features: [feature({ ...vn, osm_id: 3, osm_key: 'tourism', osm_value: 'museum', name: 'Hoi An Museum', city: 'Da Nang' }, [108.33, 15.88]), feature({ ...vn, osm_id: 1, osm_key: 'place', osm_value: 'city', name: 'Hoi An' }, [108.332, 15.8796])] }
       : { features: [feature({ ...vn, state: 'Đà Nẵng', osm_id: 3, osm_key: 'tourism', osm_value: 'museum', name: 'Bảo tàng Hội An', city: 'Đà Nẵng' }, [108.33, 15.88]), feature({ ...vn, state: 'Đà Nẵng', osm_id: 1, osm_key: 'place', osm_value: 'city', name: 'Hội An' }, [108.332, 15.8796])] });
     const { searchPlaces } = await load();
     const r = await searchPlaces('hoi an');
-    expect(r.filter(x => x.name === 'Hội An')).toHaveLength(1);
-    expect(r[0]).toMatchObject({ name: 'Hội An', detail: 'Đà Nẵng, Việt Nam' });
-    expect(r.at(-1)).toMatchObject({ name: 'Bảo tàng Hội An', detail: 'Đà Nẵng, Việt Nam' });
+    expect(r.filter(x => x.name === 'Hoi An')).toHaveLength(1);
+    expect(r[0]).toMatchObject({ name: 'Hoi An', detail: 'Da Nang, Vietnam' });
+    expect(r.at(-1)).toMatchObject({ name: 'Hoi An Museum', detail: 'Da Nang, Vietnam' });
     await searchPlaces('Hội An');
-    expect(calls).toHaveLength(2); // cached
+    expect(calls).toHaveLength(1); // cached
   });
   it('knows Sino-Vietnamese names and hides regions in unreadable scripts', async () => {
     mockFetch(() => ({ features: [feature({ osm_id: 1, osm_key: 'place', osm_value: 'village', name: 'Khong', county: 'دهستان القورات', state: 'South Khorasan', countrycode: 'IR' }, [59.2, 33.1])] }));
@@ -89,7 +89,7 @@ describe('search', () => {
     let n = 0;
     mockFetch(() => { if (!n++) throw new TypeError('reset'); return { features: [feature({ osm_id: 1, osm_key: 'place', osm_value: 'suburb', name: 'Mong Kok', state: 'Hong Kong', countrycode: 'CN' }, [114.17, 22.32])] }; });
     const { searchPlaces } = await load();
-    expect((await searchPlaces('mong kok')).find(p => p.name === 'Mong Kok')).toMatchObject({ country: 'HK', detail: 'Hồng Kông' });
+    expect((await searchPlaces('mong kok')).find(p => p.name === 'Mong Kok')).toMatchObject({ country: 'HK', detail: 'Hong Kong' });
     expect(n).toBe(2);
     const ctl = new AbortController();
     mockFetch((_, init) => new Promise((_, rej) => init!.signal!.addEventListener('abort', () => rej(new DOMException('', 'AbortError')))));
@@ -100,21 +100,34 @@ describe('search', () => {
   it('searchDeep spaces requests a second apart', async () => {
     vi.useFakeTimers();
     const at: number[] = [];
-    mockFetch(u => { at.push(Date.now()); expect(u.searchParams.get('accept-language')).toBe('vi'); return [{ name: 'Thành phố Huế', display_name: 'Huế', lat: '16.46', lon: '107.58', address: { country_code: 'vn', state: 'Thành phố Huế' } }]; });
+    mockFetch(u => { at.push(Date.now()); expect(u.searchParams.get('accept-language')).toBe('en'); return [{ name: 'Thành phố Huế', display_name: 'Huế', lat: '16.46', lon: '107.58', address: { country_code: 'vn', state: 'Thành phố Huế' } }]; });
     const { searchDeep } = await load();
     const jobs = Promise.all([searchDeep('a'), searchDeep('b')]);
     await vi.advanceTimersByTimeAsync(3000);
-    expect((await jobs)[0]).toEqual([{ name: 'Huế', detail: 'Việt Nam', country: 'VN', lng: 107.58, lat: 16.46 }]);
+    expect((await jobs)[0]).toEqual([{ name: 'Hue', detail: 'Vietnam', country: 'VN', lng: 107.58, lat: 16.46 }]);
     expect(at[1] - at[0]).toBeGreaterThanOrEqual(1000);
   });
   it('reversePlace prefers towns and never throws', async () => {
     mockFetch(() => ({ features: [feature({ osm_key: 'amenity', name: 'Quán', street: 'Trần Hưng Đạo', district: 'Hội An', city: 'Đà Nẵng', countrycode: 'VN' }, [108.33, 15.88])] }));
     const { reversePlace } = await load();
-    expect(await reversePlace([108.33, 15.88])).toMatchObject({ name: 'Hội An', country: 'VN', lng: 108.33, lat: 15.88 });
+    expect(await reversePlace([108.33, 15.88])).toMatchObject({ name: 'Hoi An', country: 'VN', lng: 108.33, lat: 15.88 });
     mockFetch(offline);
     expect(await reversePlace([2.35, 48.86])).toMatchObject({ name: 'Paris', country: 'FR' });
-    expect(await reversePlace([106.043, 13.807])).toMatchObject({ name: '13.807, 106.043', detail: 'Campuchia', country: 'KH' });
+    expect(await reversePlace([106.043, 13.807])).toMatchObject({ name: '13.807, 106.043', detail: 'Cambodia', country: 'KH' });
     expect(await reversePlace([-150, -40])).toMatchObject({ name: '-40.000, -150.000', country: '' });
+  });
+});
+
+describe('englishName', () => {
+  it('moves built-in names to English and leaves typed names alone', async () => {
+    mockFetch(offline);
+    const { englishName } = await import('../src/data/places');
+    const at = (name: string, lng: number, lat: number, country = 'VN') => englishName({ name, lng, lat, country });
+    expect(await at('Hà Nội', 105.85, 21.03)).toBe('Hanoi');
+    expect(await at('TP. Hồ Chí Minh', 106.7, 10.78)).toBe('Ho Chi Minh City');
+    expect(await at('Bắc Kinh', 116.39, 39.9, 'CN')).toBe('Beijing');
+    expect(await at('Nhà ngoại', 105.85, 21.03)).toBe('Nhà ngoại');
+    expect(await at('Sài Gòn', 106.7, 10.78)).toBe('Sài Gòn');
   });
 });
 
@@ -173,8 +186,8 @@ describe('getRoute', () => {
 });
 
 describe('static data', () => {
-  it('names countries in Vietnamese', () => {
-    expect(['VN', 'JP', 'HK', 'TW', 'ZZZ', ''].map(countryName)).toEqual(['Việt Nam', 'Nhật Bản', 'Hồng Kông', 'Đài Loan', '', '']);
+  it('names countries in English', () => {
+    expect(['VN', 'JP', 'HK', 'TW', 'ZZZ', ''].map(countryName)).toEqual(['Vietnam', 'Japan', 'Hong Kong', 'Taiwan', '', '']);
   });
   it('has countries with numeric ids and a flag for each', async () => {
     const { features } = JSON.parse(await read('data/countries.geojson')) as { features: { id: number; properties: { iso: string } }[] };

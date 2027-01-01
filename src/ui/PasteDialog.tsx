@@ -4,7 +4,7 @@ import { parsePlaceList, searchDeep, searchPlaces } from '../data/places.ts';
 import { useStore } from '../store/store.ts';
 import { validDate } from '../store/validate.ts';
 import type { Mode, Place } from '../types.ts';
-import { shortDate } from './format.ts';
+import { plural, shortDate } from './format.ts';
 import { Dialog, Flag, ICON, ModeIcon } from './kit.tsx';
 
 interface Row { id: number; query: string; mode?: Mode; date?: string; options?: Place[]; pick: number }
@@ -60,26 +60,26 @@ export function PasteDialog({ initial, onClose }: { initial: string; onClose: ()
   };
 
   return (
-    <Dialog title="Dán danh sách" onClose={onClose} className="dialog-paste" footer={rows ? (
+    <Dialog title="Paste a list" onClose={onClose} className="dialog-paste" footer={rows ? (
       <>
-        <button className="btn" onClick={() => { run.current?.abort(); setRows(null); }}>Sửa danh sách</button>
-        <button className="btn btn-primary" disabled={busy || !found.length} onClick={add}>{busy ? `Đang tìm ${done}/${rows.length}` : `Thêm ${found.length} điểm`}</button>
+        <button className="btn" onClick={() => { run.current?.abort(); setRows(null); }}>Edit list</button>
+        <button className="btn btn-primary" disabled={busy || !found.length} onClick={add}>{busy ? `Searching ${done}/${rows.length}` : `Add ${plural(found.length, 'stop')}`}</button>
       </>
     ) : (
-      <button className="btn btn-primary" disabled={!text.trim()} onClick={() => resolve(text)}>Tìm các điểm này</button>
+      <button className="btn btn-primary" disabled={!text.trim()} onClick={() => resolve(text)}>Find these places</button>
     )}>
       {!rows ? (
         <>
-          <p className="hint" id="paste-hint">Mỗi dòng một nơi, theo thứ tự bạn đã đi. Có thể ghi thêm ngày, và máy bay hay ô tô đến nơi kế tiếp.</p>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} autoFocus rows={10} aria-label="Danh sách địa điểm" aria-describedby="paste-hint"
-            placeholder={'Hà Nội, 12/3, máy bay\nĐà Nẵng, 15/3, ô tô\nHội An'} />
+          <p className="hint" id="paste-hint">One place per line, in the order you went. You can add a date (2026-03-12 or day/month) and whether you left by flight or car.</p>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} autoFocus rows={10} aria-label="List of places" aria-describedby="paste-hint"
+            placeholder={'Hanoi, 2026-03-12, flight\nDa Nang, 2026-03-15, car\nHoi An'} />
         </>
       ) : (
         <>
-          <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={rows.length} aria-valuenow={done} aria-label="Đang tìm các điểm">
+          <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={rows.length} aria-valuenow={done} aria-label="Finding places">
             <i style={{ transform: `scaleX(${done / rows.length})` }} />
           </div>
-          {lost > 0 && !busy && <p className="notice"><TriangleAlert {...ICON} size={16} />{lost} dòng chưa tìm thấy. Sửa tên rồi nhấn Enter, hoặc bỏ qua.</p>}
+          {lost > 0 && !busy && <p className="notice"><TriangleAlert {...ICON} size={16} />{plural(lost, 'line')} not found. Edit the name and press Enter, or leave it out.</p>}
           <ol className="paste-rows">
             {rows.map((r, i) => {
               const p = r.options?.[r.pick];
@@ -87,18 +87,18 @@ export function PasteDialog({ initial, onClose }: { initial: string; onClose: ()
                 <li key={r.id} data-lost={(r.options && !p) || undefined}>
                   <span className="num">{i + 1}</span>
                   <span className="flag-slot">{p && <Flag iso={p.country} />}</span>
-                  {!r.options ? <span className="two"><b>{r.query}</b><small>Đang tìm…</small></span>
+                  {!r.options ? <span className="two"><b>{r.query}</b><small>Searching…</small></span>
                     : p ? (
                       <span className="two">
                         {r.options.length > 1 ? (
-                          <select value={r.pick} aria-label={`Kết quả cho ${r.query}`} onChange={(e) => patch(r.id, { pick: Number(e.target.value) })}>
+                          <select value={r.pick} aria-label={`Results for ${r.query}`} onChange={(e) => patch(r.id, { pick: Number(e.target.value) })}>
                             {r.options.map((o, k) => <option key={k} value={k}>{o.detail ? `${o.name}, ${o.detail}` : o.name}</option>)}
                           </select>
                         ) : <b>{p.name}</b>}
-                        <small>{[r.options.length > 1 ? `Bạn nhập: ${r.query}` : p.detail, r.date && validDate(r.date) && shortDate(r.date)].filter(Boolean).join(' · ')}</small>
+                        <small>{[r.options.length > 1 ? `You typed: ${r.query}` : p.detail, r.date && validDate(r.date) && shortDate(r.date)].filter(Boolean).join(' · ')}</small>
                       </span>
                     ) : (
-                      <input defaultValue={r.query} aria-label={`Sửa tên dòng ${i + 1}`} onKeyDown={(e) => {
+                      <input defaultValue={r.query} aria-label={`Edit name on line ${i + 1}`} onKeyDown={(e) => {
                         const query = e.currentTarget.value.trim();
                         if (e.key !== 'Enter' || !query) return;
                         e.preventDefault();
@@ -108,7 +108,7 @@ export function PasteDialog({ initial, onClose }: { initial: string; onClose: ()
                       }} />
                     )}
                   {r.mode && <ModeIcon mode={r.mode} />}
-                  <button className="btn-icon" aria-label={`Bỏ dòng ${r.query}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}><X {...ICON} size={16} /></button>
+                  <button className="btn-icon" aria-label={`Remove line ${r.query}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}><X {...ICON} size={16} /></button>
                 </li>
               );
             })}

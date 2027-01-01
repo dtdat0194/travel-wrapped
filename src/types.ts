@@ -21,6 +21,8 @@ export interface Stop extends Place {
   id: string;
   /** How we travel FROM this stop TO the next one. Ignored on the last stop. */
   modeToNext: Mode;
+  /** Hand-picked color of the line FROM this stop, used when `settings.routeColors` is on. Unset = automatic. */
+  lineColor?: string;
   /** ISO date yyyy-mm-dd, optional. */
   date?: string;
   /**
@@ -41,7 +43,10 @@ export interface Route {
 export interface Settings {
   ratio: Ratio;
   mapStyle: MapStyleId;
+  /** One color for all routes. */
   lineColor: string;
+  /** Gives every route its own color instead. See engine/colors.ts. */
+  routeColors: boolean;
   lineWidth: number; // 1..6, default 3.5
   vehicleScale: number; // 0.6..1.8, default 1
   vehicleColor: string;
@@ -101,7 +106,7 @@ export interface Timeline {
 export interface MusicCue { id: string; start: number; end: number }
 
 export const DEFAULT_SETTINGS: Settings = {
-  ratio: '9:16', mapStyle: 'satellite', lineColor: '#FFC800', lineWidth: 3.5, vehicleScale: 1,
+  ratio: '9:16', mapStyle: 'satellite', lineColor: '#FFC800', routeColors: true, lineWidth: 3.5, vehicleScale: 1,
   vehicleColor: '#FFFFFF', pace: 'normal', camera: 'cinematic', unit: 'km', labels: true, flags: true,
   counter: true, countryBanner: true, highlightCountries: true, intro: true, outro: true, muted: false, volume: 0.8,
 };

@@ -110,3 +110,22 @@ describe('import', () => {
     expect(s().trip.id).not.toBe(before.id);
   });
 });
+
+describe('route colors', () => {
+  it('keeps a picked color through reorder, undo and reset', () => {
+    s().addPlaces([A, B, C]);
+    const id = s().trip.stops[1].id;
+    s().updateStop(id, { lineColor: '#123456' });
+    s().moveStop(1, 0);
+    expect(s().trip.stops[0]).toMatchObject({ id, lineColor: '#123456' });
+    s().resetRouteColors();
+    expect(s().trip.stops.some((x) => x.lineColor)).toBe(false);
+    s().undo();
+    expect(s().trip.stops[0].lineColor).toBe('#123456');
+  });
+  it('drops unsafe colors from files', () => {
+    const t = cleanTrip({ stops: [{ ...A, lineColor: 'url(x)' }, { ...B, lineColor: '#aabbcc' }], settings: { routeColors: 'yes' } })!;
+    expect(t.stops.map((x) => x.lineColor)).toEqual([undefined, '#AABBCC']);
+    expect(t.settings.routeColors).toBe(true);
+  });
+});

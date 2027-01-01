@@ -1,8 +1,9 @@
-import { Plus } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { useStore } from '../store/store.ts';
 import type { CameraMode, MapStyleId, Pace, Ratio, Settings } from '../types.ts';
+import { Colors } from './Colors.tsx';
 import { spoken } from './format.ts';
-import { Segmented, Slider, Switch } from './kit.tsx';
+import { ICON, Segmented, Slider, Switch } from './kit.tsx';
 import { useTimeline } from './Transport.tsx';
 
 const RATIOS: { value: Ratio; w: number; h: number }[] = [
@@ -13,11 +14,11 @@ const BODIES = ['#FFFFFF', '#FFC800', '#E5382C', '#1F6FEB', '#14171A'];
 
 type Look = { sea: string; land: string; far: string; line: string; extra?: 'relief' | 'cloud' | 'roads' };
 const LOOKS: Record<MapStyleId, Look & { name: string }> = {
-  satellite: { name: 'Vệ tinh', sea: '#0B2545', land: '#4B6B3C', far: '#A58F62', line: '#2E4A2B', extra: 'cloud' },
-  color: { name: 'Rực rỡ', sea: '#7CC7F0', land: '#B9E08B', far: '#FFD98A', line: '#FFFFFF', extra: 'roads' },
-  light: { name: 'Sáng', sea: '#DCE3E8', land: '#FFFFFF', far: '#F4F5F6', line: '#C6CED4', extra: 'roads' },
-  dark: { name: 'Tối', sea: '#0D1115', land: '#262C32', far: '#31383F', line: '#4A545D', extra: 'roads' },
-  terrain: { name: 'Địa hình', sea: '#A9D3DE', land: '#CFDDB0', far: '#D9BE93', line: '#A98D63', extra: 'relief' },
+  satellite: { name: 'Satellite', sea: '#0B2545', land: '#4B6B3C', far: '#A58F62', line: '#2E4A2B', extra: 'cloud' },
+  color: { name: 'Vivid', sea: '#7CC7F0', land: '#B9E08B', far: '#FFD98A', line: '#FFFFFF', extra: 'roads' },
+  light: { name: 'Light', sea: '#DCE3E8', land: '#FFFFFF', far: '#F4F5F6', line: '#C6CED4', extra: 'roads' },
+  dark: { name: 'Dark', sea: '#0D1115', land: '#262C32', far: '#31383F', line: '#4A545D', extra: 'roads' },
+  terrain: { name: 'Terrain', sea: '#A9D3DE', land: '#CFDDB0', far: '#D9BE93', line: '#A98D63', extra: 'relief' },
 };
 
 function Swatch({ id }: { id: MapStyleId }) {
@@ -35,68 +36,63 @@ function Swatch({ id }: { id: MapStyleId }) {
   );
 }
 
-function Colors({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (c: string) => void }) {
-  const custom = !options.includes(value.toUpperCase());
-  return (
-    <div className="colors" role="group" aria-label={label}>
-      {options.map((c) => <button key={c} aria-label={`Màu ${c}`} aria-pressed={value.toUpperCase() === c} style={{ '--c': c } as React.CSSProperties} onClick={() => onChange(c)} />)}
-      <label data-on={custom || undefined} style={{ '--c': custom ? value : '#fff' } as React.CSSProperties} title="Màu khác">
-        {!custom && <Plus size={16} strokeWidth={1.75} aria-hidden />}
-        <input type="color" aria-label="Màu khác" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} />
-      </label>
-    </div>
-  );
-}
-
 const TOGGLES: [keyof Settings, string][] = [
-  ['labels', 'Tên địa điểm'], ['flags', 'Cờ'], ['counter', 'Bộ đếm quãng đường'], ['countryBanner', 'Tên quốc gia'],
-  ['highlightCountries', 'Tô sáng quốc gia'], ['intro', 'Mở đầu'], ['outro', 'Tổng kết cuối video'],
+  ['labels', 'Place names'], ['flags', 'Flags'], ['counter', 'Distance counter'], ['countryBanner', 'Country names'],
+  ['highlightCountries', 'Highlight countries'], ['intro', 'Intro'], ['outro', 'Summary at the end'],
 ];
 
 export function StylePanel() {
   const s = useStore((x) => x.trip.settings);
   const set = useStore((x) => x.setSettings);
+  const picked = useStore((x) => x.trip.stops.slice(0, -1).some((p) => p.lineColor));
+  const resetColors = useStore((x) => x.resetRouteColors);
   const { duration } = useTimeline();
   return (
     <div className="style">
       <section>
-        <h3>Tỉ lệ</h3>
-        <Segmented className="seg-ratio" label="Tỉ lệ khung hình" value={s.ratio} onChange={(ratio) => set({ ratio })}
+        <h3>Ratio</h3>
+        <Segmented className="seg-ratio" label="Aspect ratio" value={s.ratio} onChange={(ratio) => set({ ratio })}
           options={RATIOS.map((r) => ({ value: r.value, title: r.value, label: <><i style={{ width: r.w, height: r.h }} />{r.value}</> }))} />
       </section>
       <section>
-        <h3>Bản đồ</h3>
-        <div className="looks" role="group" aria-label="Kiểu bản đồ">
+        <h3>Map</h3>
+        <div className="looks" role="group" aria-label="Map style">
           {(Object.keys(LOOKS) as MapStyleId[]).map((id) => (
             <button key={id} aria-pressed={s.mapStyle === id} onClick={() => set({ mapStyle: id })}><Swatch id={id} /><span>{LOOKS[id].name}</span></button>
           ))}
         </div>
       </section>
       <section>
-        <h3>Nhịp độ {duration > 0 && <output>{spoken(duration)}</output>}</h3>
-        <Segmented<Pace> label="Nhịp độ" value={s.pace} onChange={(pace) => set({ pace })}
-          options={[{ value: 'slow', label: 'Chậm' }, { value: 'normal', label: 'Vừa' }, { value: 'fast', label: 'Nhanh' }]} />
+        <h3>Pace {duration > 0 && <output>{spoken(duration)}</output>}</h3>
+        <Segmented<Pace> label="Pace" value={s.pace} onChange={(pace) => set({ pace })}
+          options={[{ value: 'slow', label: 'Slow' }, { value: 'normal', label: 'Normal' }, { value: 'fast', label: 'Fast' }]} />
       </section>
       <section>
         <h3>Camera</h3>
         <Segmented<CameraMode> label="Camera" value={s.camera} onChange={(camera) => set({ camera })}
-          options={[{ value: 'cinematic', label: 'Điện ảnh' }, { value: 'follow', label: 'Theo xe' }, { value: 'overview', label: 'Toàn cảnh' }]} />
+          options={[{ value: 'cinematic', label: 'Cinematic' }, { value: 'follow', label: 'Follow' }, { value: 'overview', label: 'Overview' }]} />
       </section>
       <section>
-        <h3>Tuyến đường</h3>
-        <Colors label="Màu tuyến" value={s.lineColor} options={LINES} onChange={(lineColor) => set({ lineColor })} />
-        <Slider label="Độ dày" min={1} max={6} step={0.5} value={s.lineWidth} onChange={(lineWidth) => set({ lineWidth })} />
+        <h3>Routes</h3>
+        <Switch label="A different color for each route" checked={s.routeColors} onChange={(routeColors) => set({ routeColors })} />
+        {s.routeColors ? (
+          <div className="auto-colors">
+            <p>Colors are picked for you. To change one, choose its color in the stop list.</p>
+            {picked && <button className="btn" onClick={resetColors}><RotateCcw {...ICON} size={16} />Reset to automatic colors</button>}
+          </div>
+        ) : <Colors label="Route color" value={s.lineColor} options={LINES} onChange={(lineColor) => set({ lineColor })} />}
+        <Slider label="Width" min={1} max={6} step={0.5} value={s.lineWidth} onChange={(lineWidth) => set({ lineWidth })} />
       </section>
       <section>
-        <h3>Máy bay và xe</h3>
-        <Colors label="Màu phương tiện" value={s.vehicleColor} options={BODIES} onChange={(vehicleColor) => set({ vehicleColor })} />
-        <Slider label="Kích cỡ" min={0.6} max={1.8} step={0.1} value={s.vehicleScale} onChange={(vehicleScale) => set({ vehicleScale })} />
+        <h3>Plane and car</h3>
+        <Colors label="Vehicle color" value={s.vehicleColor} options={BODIES} onChange={(vehicleColor) => set({ vehicleColor })} />
+        <Slider label="Size" min={0.6} max={1.8} step={0.1} value={s.vehicleScale} onChange={(vehicleScale) => set({ vehicleScale })} />
       </section>
       <section>
-        <h3>Hiển thị</h3>
+        <h3>Show</h3>
         <div className="toggles">{TOGGLES.map(([k, label]) => <Switch key={k} label={label} checked={s[k] as boolean} onChange={(v) => set({ [k]: v })} />)}</div>
-        <div className="unit"><span>Đơn vị</span>
-          <Segmented label="Đơn vị" value={s.unit} onChange={(unit) => set({ unit })} options={[{ value: 'km', label: 'km' }, { value: 'mi', label: 'dặm' }]} /></div>
+        <div className="unit"><span>Units</span>
+          <Segmented label="Units" value={s.unit} onChange={(unit) => set({ unit })} options={[{ value: 'km', label: 'km' }, { value: 'mi', label: 'mi' }]} /></div>
       </section>
     </div>
   );

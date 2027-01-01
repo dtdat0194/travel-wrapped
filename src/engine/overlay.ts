@@ -29,10 +29,10 @@ export async function loadAssets(scene: Scene): Promise<void> {
   await Promise.all(jobs);
 }
 
-const nf = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
-const nf2 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const regions = new Intl.DisplayNames('vi', { type: 'region' });
-const regionName = (iso: string) => { try { return regions.of(iso)?.replace(/^Đặc khu Hành chính /i, '').replace(', Trung Quốc', '').replace(' (Trung Quốc)', '') ?? iso; } catch { return iso; } };
+const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const regions = new Intl.DisplayNames('en', { type: 'region' });
+const regionName = (iso: string) => { try { return regions.of(iso)?.replace(/ SAR China$/, '') ?? iso; } catch { return iso; } };
 
 /** Lucide-style plane and car glyphs on a 24px grid. */
 const GLYPH: Record<Mode, Path2D> = {
@@ -105,37 +105,65 @@ export class Overlay {
   // ---------- route ----------
 
   private trace(ctx: Ctx, leg: Leg, u: number, proj: Projector, scene: Scene, ground = false) {
-    let pen = false;
-    const put = (p: Vec3, alt: number) => {
-      const q = proj.project(p, ground ? 0 : alt);
-      if (!q.visible) { pen = false; return; }
-      if (pen) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y);
-      pen = true;
+    const line: [x: number, y: number, u: number][] = [];
+    const flush = () => {
+      const shift = leg.lane * (scene.settings.lineWidth + 1.4);
+      line.forEach(([x, y, at], i) => {
+        if (shift) {
+          // Direction over a dozen pixels, so road wiggles do not shake the shifted line.
+          let a = i;
+          let b = i;
+          while (a > 0 && Math.hypot(line[a][0] - x, line[a][1] - y) < 6) a--;
+          while (b < line.length - 1 && Math.hypot(line[b][0] - x, line[b][1] - y) < 6) b++;
+          const dx = line[b][0] - line[a][0];
+          const dy = line[b][1] - line[a][1];
+          const d = shift * smoothstep(0, 0.06, at) * (1 - smoothstep(0.94, 1, at)) / (Math.hypot(dx, dy) || 1);
+          x -= dy * d;
+          y += dx * d;
+        }
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      });
+      line.length = 0;
     };
-    for (let i = 0; i < leg.pts.length && leg.at[i] <= u; i++) put(leg.pts[i], leg.alts[i]);
-    if (u < 1) { const tip = scene.pointOn(leg, u); put(tip.p, tip.alt); }
+    const put = (p: Vec3, alt: number, at: number) => {
+      const q = proj.project(p, ground ? 0 : alt);
+      if (!q.visible) { flush(); return; }
+      const prev = line.at(-1);
+      // Shifted lines need only one point every pixel or two.
+      if (leg.lane && prev && at < 1 && Math.hypot(prev[0] - q.x, prev[1] - q.y) < 1.5) return;
+      line.push([q.x, q.y, at]);
+    };
+    for (let i = 0; i < leg.pts.length && leg.at[i] <= u; i++) put(leg.pts[i], leg.alts[i], leg.at[i]);
+    if (u < 1) { const tip = scene.pointOn(leg, u); put(tip.p, tip.alt, u); }
+    flush();
   }
 
   private routes(ctx: Ctx, scene: Scene, t: number, proj: Projector, theme: Theme) {
     const w = scene.settings.lineWidth;
-    const stroke = (build: () => void, old: number) => {
+    const stroke = (legs: Leg[], u: number, alpha: number) => {
+      ctx.setLineDash(legs[0].direct ? [w * 2.4, w * 2.6] : []);
       ctx.beginPath();
-      build();
-      ctx.globalAlpha = old;
+      for (const l of legs) this.trace(ctx, l, u, proj, scene);
+      ctx.globalAlpha = alpha;
       ctx.strokeStyle = theme.dark ? 'rgba(5,8,12,.55)' : 'rgba(20,23,26,.72)';
       ctx.lineWidth = w + 2.2;
       ctx.stroke();
-      ctx.strokeStyle = scene.settings.lineColor;
+      ctx.strokeStyle = legs[0].color;
       ctx.lineWidth = w;
       ctx.stroke();
       ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
     };
-    const done = scene.legs.filter((l) => t >= l.end);
+    // Finished routes that look the same are drawn together; otherwise the latest lies on top.
+    const done = new Map<string, Leg[]>();
+    for (const l of scene.legs) {
+      if (t < l.end) break;
+      const key = `${l.color}${l.direct}`;
+      const same = done.get(key);
+      if (same) same.push(l); else done.set(key, [l]);
+    }
+    for (const legs of done.values()) stroke(legs, 1, 0.88);
     const now = scene.legs.find((l) => t >= l.start && t < l.end);
-    const solid = done.filter((l) => !l.direct);
-    if (solid.length) stroke(() => solid.forEach((l) => this.trace(ctx, l, 1, proj, scene)), 0.88);
-    const dashed = done.filter((l) => l.direct);
-    if (dashed.length) { ctx.setLineDash([w * 2.4, w * 2.6]); stroke(() => dashed.forEach((l) => this.trace(ctx, l, 1, proj, scene)), 0.88); ctx.setLineDash([]); }
     if (!now) return;
     const u = scene.progress(now, t);
     if (now.mode === 'flight') {
@@ -146,9 +174,7 @@ export class Overlay {
       ctx.lineWidth = w + 1;
       ctx.stroke();
     }
-    if (now.direct) ctx.setLineDash([w * 2.4, w * 2.6]);
-    stroke(() => this.trace(ctx, now, u, proj, scene), 1);
-    ctx.setLineDash([]);
+    stroke([now], u, 1);
   }
 
   // ---------- places ----------
@@ -167,16 +193,17 @@ export class Overlay {
       const shown = smoothstep(first - lead, first - lead + 0.35, t) * (m.first === 0 ? start : 1);
       const last = Math.max(...m.visits.filter((v) => timeline.arrivals[v] <= t), -1);
       const age = last >= 0 ? t - timeline.arrivals[last] : -1;
+      const color = scene.legs[last - 1]?.color ?? scene.legs[0]?.color ?? settings.lineColor;
       const rank = m.visits.includes(next) ? 1e6 : m.visits.includes(at) ? 1e5 : timeline.arrivals[Math.max(last, 0)];
-      return { m, q, shown, age, rank };
+      return { m, q, shown, age, rank, color };
     }).filter((i) => i.q.visible && i.shown > 0.01);
 
-    for (const { q, shown, age } of items) {
+    for (const { q, shown, age, color } of items) {
       const pulse = age >= 0 && age < 1.1 ? age / 1.1 : -1;
       if (pulse >= 0) {
         ctx.beginPath();
         ctx.arc(q.x, q.y, lerp(5, 30, 1 - (1 - pulse) ** 3), 0, 7);
-        ctx.strokeStyle = settings.lineColor;
+        ctx.strokeStyle = color;
         ctx.globalAlpha = (1 - pulse) * 0.9;
         ctx.lineWidth = 2.5;
         ctx.stroke();
@@ -522,11 +549,11 @@ export class Overlay {
     const kw = line(km, big, pad, y, (p) => display(p, 800), theme.ink, show(0.4), colW - S * 0.11);
     line(unit, S * 0.05, pad + kw + S * 0.018, y, (p) => text(p, 600), dim, show(0.4));
     y += S * 0.068;
-    const laps = stats.earthLaps >= 0.1 ? `Bằng ${nf2.format(stats.earthLaps)} vòng Trái Đất` : `Chặng dài nhất: ${stats.longest?.from ?? ''} đến ${stats.longest?.to ?? ''}`;
+    const laps = stats.earthLaps >= 0.1 ? `${nf2.format(stats.earthLaps)} times around the Earth` : `Longest route: ${stats.longest?.from ?? ''} to ${stats.longest?.to ?? ''}`;
     line(laps, S * 0.042, pad, y, (p) => text(p, 500), dim, show(0.6));
 
     // Departure-board rows.
-    const rows: [number, string][] = [[stats.countries.length, 'quốc gia'], [stats.places, 'địa điểm'], [stats.flights, 'chuyến bay'], [stats.drives, 'chặng ô tô']];
+    const rows: [number, string][] = [[stats.countries.length, stats.countries.length === 1 ? 'country' : 'countries'], [stats.places, stats.places === 1 ? 'place' : 'places'], [stats.flights, stats.flights === 1 ? 'flight' : 'flights'], [stats.drives, stats.drives === 1 ? 'drive' : 'drives']];
     const cols = rows.filter((r) => r[0] > 0);
     const n = S * 0.085;
     const ny = wide ? H * 0.66 : H > W * 1.5 ? H * 0.86 : H * 0.865;

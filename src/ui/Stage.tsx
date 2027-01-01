@@ -12,7 +12,7 @@ async function addFromMap(p: [number, number]) {
   const place = await reversePlace(p);
   const s = useStore.getState();
   s.addPlaces([place]);
-  s.toast(`Đã thêm ${place.name}`, { action: { label: 'Hoàn tác', run: () => useStore.getState().undo() } });
+  s.toast(`Added ${place.name}`, { action: { label: 'Undo', run: () => useStore.getState().undo() } });
 }
 
 export function Stage() {
@@ -38,31 +38,31 @@ export function Stage() {
   useEffect(() => { if (mapPick) getPlayer()?.pause(); }, [mapPick]);
 
   return (
-    <section className="stage-area" aria-label="Bản đồ hành trình">
+    <section className="stage-area" aria-label="Trip map">
       <div className="stage" data-pick={mapPick || undefined} style={{ '--ar': w / h } as React.CSSProperties}>
         <div ref={host} className="stage-host" />
         {status === 'failed' && (
           <div className="stage-card" role="alert">
-            <p>Không mở được bản đồ. Trình duyệt cần bật WebGL.</p>
-            <button className="btn" onClick={() => location.reload()}>Tải lại trang</button>
+            <p>The map can’t open. Turn on WebGL in your browser.</p>
+            <button className="btn" onClick={() => location.reload()}>Reload page</button>
           </div>
         )}
         {mapPick && (
           <div className="stage-bar">
             <MapPin {...ICON} />
-            <span>Bấm vào bản đồ để thêm điểm</span>
-            <button onClick={() => useStore.getState().setMapPick(false)}>Xong</button>
+            <span>Click the map to add a stop</span>
+            <button onClick={() => useStore.getState().setMapPick(false)}>Done</button>
           </div>
         )}
         {status !== 'failed' && empty && !mapPick && (
           <div className="stage-card stage-empty">
-            <p>Nhập nơi đầu tiên bạn đã đến trong năm.</p>
-            <button className="btn" onClick={() => useStore.getState().loadSample(sampleTrip())}>Xem hành trình mẫu</button>
+            <p>Add the first place you went this year.</p>
+            <button className="btn" onClick={() => useStore.getState().loadSample(sampleTrip())}>See a sample trip</button>
           </div>
         )}
         {exploring && !playing && !empty && !mapPick && (
           <button className="btn stage-back" onClick={() => { const p = getPlayer(); p?.seek(p.time); usePlayback.setState({ exploring: false }); }}>
-            <RotateCcw {...ICON} size={16} /> Về khung hình
+            <RotateCcw {...ICON} size={16} /> Back to video view
           </button>
         )}
       </div>

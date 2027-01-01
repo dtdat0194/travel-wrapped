@@ -12,7 +12,7 @@ import { musicCues } from './timeline.ts';
 export interface ExportOptions { height: 720 | 1080 | 1440 | 2160; fps: 30 | 60 }
 export interface ExportHooks { onProgress(p: { ratio: number; stage: 'prepare' | 'render' | 'finish'; etaSec?: number }): void; signal: AbortSignal }
 
-const slug = (trip: Trip) => `tripwrap-${trip.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'hanh-trinh'}-${trip.year}`;
+const slug = (trip: Trip) => `tripwrap-${trip.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'trip'}-${trip.year}`;
 /** Not throttled in background tabs, unlike timers and animation frames. */
 const yieldNow = () => new Promise<void>((resolve) => {
   const c = new MessageChannel();
@@ -88,7 +88,7 @@ export async function exportVideo(trip: Trip, routes: (Route | undefined)[], opt
   const scene = new Scene(trip, routes);
   const { duration } = scene.timeline;
   if (scene.stops.length < 2) throw new Error('need-stops');
-  if (typeof VideoEncoder === 'undefined') throw new Error('Trình duyệt này chưa hỗ trợ xuất video. Hãy mở bằng Chrome, Edge hoặc Safari mới nhất.');
+  if (typeof VideoEncoder === 'undefined') throw new Error('This browser can’t export video. Open the page in the latest Chrome, Edge or Safari.');
   const abort = () => { if (signal.aborted) throw new DOMException('Aborted', 'AbortError'); };
   abort();
   onProgress({ ratio: 0, stage: 'prepare' });
@@ -103,9 +103,9 @@ export async function exportVideo(trip: Trip, routes: (Route | undefined)[], opt
     const { width, height } = stage.canvas;
     const bitrate = Math.round(width * height * (opts.fps === 60 ? 0.17 : 0.12) * 30 * (opts.fps === 60 ? 1.2 : 1));
     const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width, height, bitrate });
-    if (!codec) throw new Error('Trình duyệt không mã hóa được video ở chất lượng này. Hãy chọn 1080p hoặc 720p.');
+    if (!codec) throw new Error('This browser can’t encode video at this quality. Choose 1080p or 720p.');
     const notes: string[] = [];
-    if (codec !== 'avc') notes.push('Trình duyệt này không tạo được video H.264. Nếu video không mở được trên điện thoại, hãy xuất lại bằng Chrome hoặc Safari.');
+    if (codec !== 'avc') notes.push('This browser can’t make H.264 video. If it won’t open on your phone, export again in Chrome or Safari.');
 
     output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() });
     const video = new CanvasSource(stage.canvas, { codec, bitrate, keyFrameInterval: 2, latencyMode: 'quality' });
@@ -120,7 +120,7 @@ export async function exportVideo(trip: Trip, routes: (Route | undefined)[], opt
         registerAacEncoder();
       }
       const acodec = await getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 });
-      if (acodec) { audio = new AudioBufferSource({ codec: acodec, bitrate: 192000 }); output.addAudioTrack(audio); } else notes.push('Trình duyệt này không ghi được nhạc vào video.');
+      if (acodec) { audio = new AudioBufferSource({ codec: acodec, bitrate: 192000 }); output.addAudioTrack(audio); } else notes.push('This browser couldn’t add music to the video.');
     }
     await output.start();
     // Sound goes in piece by piece, just ahead of the picture, to keep memory flat.
@@ -155,7 +155,7 @@ export async function exportVideo(trip: Trip, routes: (Route | undefined)[], opt
     video.close();
     await feed(Infinity);
     await output.finalize();
-    if (stage.incomplete > opts.fps / 3) notes.push('Mạng chậm nên vài đoạn bản đồ có thể chưa nét. Xuất lại sẽ nhanh và nét hơn vì ảnh đã được lưu tạm.');
+    if (stage.incomplete > opts.fps / 3) notes.push('Your connection was slow, so parts of the map may look soft. Exporting again will be faster and sharper.');
     const blob = new Blob([(output.target as BufferTarget).buffer!], { type: 'video/mp4' });
     output = null;
     onProgress({ ratio: 1, stage: 'finish' });

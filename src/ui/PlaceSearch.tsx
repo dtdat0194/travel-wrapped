@@ -102,15 +102,15 @@ export function PlaceSearch({ onPasteList, onFocus }: { onPasteList: (text: stri
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
       {inserting && (
         <div className="search-where">
-          <span>Chèn giữa</span><b>{stops[insertAt - 1].name}</b><span>và</span><b>{stops[insertAt].name}</b>
-          <button aria-label="Huỷ chèn, thêm vào cuối" title="Huỷ chèn" onClick={() => useStore.getState().setInsertAt(null)}><X {...ICON} size={16} /></button>
+          <span>Insert between</span><b>{stops[insertAt - 1].name}</b><span>and</span><b>{stops[insertAt].name}</b>
+          <button aria-label="Cancel insert, add at the end" title="Cancel insert" onClick={() => useStore.getState().setInsertAt(null)}><X {...ICON} size={16} /></button>
         </div>
       )}
       <div className="search-box">
         <Search {...ICON} />
         <input ref={input} value={q} autoFocus={matchMedia('(pointer: fine)').matches} role="combobox" aria-expanded={showList} aria-controls={id}
           aria-autocomplete="list" aria-activedescendant={showList && results[active] ? `${id}-${active}` : undefined}
-          aria-label="Tìm địa điểm để thêm" placeholder={stops.length ? 'Thêm nơi tiếp theo' : 'Thành phố, sân bay, địa danh'}
+          aria-label="Search for a place to add" placeholder={stops.length ? 'Add the next place' : 'City, airport or landmark'}
           enterKeyHint="done" autoComplete="off" autoCorrect="off" spellCheck={false}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => { setOpen(true); onFocus?.(); }} onKeyDown={key}
@@ -119,12 +119,12 @@ export function PlaceSearch({ onPasteList, onFocus }: { onPasteList: (text: stri
             if (text.trim().split(/\r?\n/).filter((l) => l.trim()).length > 1) { e.preventDefault(); onPasteList(text); }
           }} />
         {busy ? <LoaderCircle {...ICON} className="spin" />
-          : q && <button aria-label="Xoá ô tìm" onClick={() => { setQ(''); input.current?.focus(); }}><X {...ICON} size={16} /></button>}
+          : q && <button aria-label="Clear search" onClick={() => { setQ(''); input.current?.focus(); }}><X {...ICON} size={16} /></button>}
       </div>
       {showList && (
         <div className="results">
           {results.length > 0 && (
-            <ul ref={list} id={id} role="listbox" aria-label="Kết quả">
+            <ul ref={list} id={id} role="listbox" aria-label="Results">
               {results.map((p, i) => (
                 <li key={`${p.lng},${p.lat},${i}`} id={`${id}-${i}`} role="option" aria-selected={i === active}
                   onPointerMove={() => setActive(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => choose(p)}>
@@ -136,17 +136,17 @@ export function PlaceSearch({ onPasteList, onFocus }: { onPasteList: (text: stri
             </ul>
           )}
           <div className="results-note" role="status">
-            {waiting && (status === 'deep' ? 'Đang tìm kỹ hơn…' : 'Đang tìm…')}
+            {waiting && (status === 'deep' ? 'Searching further…' : 'Searching…')}
             {!waiting && results.length === 0 && (status === 'done' || status === 'failed') && (
               <>
-                <span>{status === 'failed' ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.' : `Chưa thấy “${query}”.`}</span>
-                <button className="link" onPointerDown={(e) => e.preventDefault()} onClick={deep}>{status === 'failed' ? 'Thử lại' : 'Tìm kỹ hơn'}</button>
+                <span>{status === 'failed' ? 'Can’t connect. Check your network and try again.' : `No match for “${query}” yet.`}</span>
+                <button className="link" onPointerDown={(e) => e.preventDefault()} onClick={deep}>{status === 'failed' ? 'Try again' : 'Search further'}</button>
               </>
             )}
             {results.length > 0 && (status === 'done' || status === 'deep') && (
-              <button className="link" disabled={status === 'deep'} onPointerDown={(e) => e.preventDefault()} onClick={deep}>{status === 'deep' ? 'Đang tìm kỹ hơn…' : 'Không thấy nơi cần tìm? Tìm kỹ hơn'}</button>
+              <button className="link" disabled={status === 'deep'} onPointerDown={(e) => e.preventDefault()} onClick={deep}>{status === 'deep' ? 'Searching further…' : 'Not listed? Search further'}</button>
             )}
-            {status === 'deep-done' && results.length === 0 && 'Không có nơi này. Thử tên khác, hoặc chọn trên bản đồ.'}
+            {status === 'deep-done' && results.length === 0 && 'No such place. Try another name, or pick it on the map.'}
           </div>
         </div>
       )}

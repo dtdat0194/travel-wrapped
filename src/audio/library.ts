@@ -20,14 +20,14 @@ const T = (slug: string, name: string, mood: string, duration: number, color: st
 const loop = (bars: number, beats: number, bpm: number) => Math.round((bars * beats * 60 * 48000) / bpm) / 48000;
 
 export const TRACKS: LibraryTrack[] = [
-  T('pho-dem', 'Phố đêm', 'Lo-fi, thư thả', loop(16, 4, 84), '#6C5BB5'),
-  T('bien-xanh', 'Biển xanh', 'Nhiệt đới, tươi sáng', loop(16, 4, 104), '#12A5B8'),
-  T('nui-cao', 'Núi cao', 'Tĩnh lặng, bao la', loop(12, 4, 66), '#5A7FA8'),
-  T('thao-nguyen', 'Thảo nguyên', 'Phi ngựa, hào sảng', loop(20, 4, 120), '#C08A2B'),
-  T('a-dong', 'Á Đông', 'Đàn tranh, sáo trúc', loop(16, 4, 88), '#C4473A'),
-  T('len-duong', 'Lên đường', 'Sôi nổi, lái xe', loop(20, 4, 118), '#E8772E'),
-  T('thanh-pho', 'Thành phố', 'Điện tử, hiện đại', loop(20, 4, 120), '#3D63DD'),
-  T('hoai-niem', 'Hoài niệm', 'Piano, ấm áp', loop(16, 3, 72), '#9A6B4F'),
+  T('pho-dem', 'City lights', 'Lo-fi, laid-back', loop(16, 4, 84), '#6C5BB5'),
+  T('bien-xanh', 'Blue sea', 'Tropical, bright', loop(16, 4, 104), '#12A5B8'),
+  T('nui-cao', 'High peaks', 'Calm, wide open', loop(12, 4, 66), '#5A7FA8'),
+  T('thao-nguyen', 'Steppe', 'Galloping, bold', loop(20, 4, 120), '#C08A2B'),
+  T('a-dong', 'Far East', 'Zither, bamboo flute', loop(16, 4, 88), '#C4473A'),
+  T('len-duong', 'Hit the road', 'Upbeat, driving', loop(20, 4, 118), '#E8772E'),
+  T('thanh-pho', 'Downtown', 'Electronic, modern', loop(20, 4, 120), '#3D63DD'),
+  T('hoai-niem', 'Look back', 'Piano, warm', loop(16, 3, 72), '#9A6B4F'),
 ];
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();

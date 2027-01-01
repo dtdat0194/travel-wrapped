@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Check, ChevronDown, Copy, FileDown, FileUp, Plus, Redo2, Trash2, Undo2, Video } from 'lucide-react';
 import { useStore } from '../store/store.ts';
 import type { Trip } from '../types.ts';
-import { saveTripFile } from './format.ts';
+import { plural, saveTripFile } from './format.ts';
 import { Dialog, ICON, Popover } from './kit.tsx';
 
 const Mark = () => (
@@ -26,39 +26,39 @@ function TripsMenu() {
     if (!f) return;
     let ok = false;
     try { ok = f.size < 20e6 && s.importTrip(JSON.parse(await f.text())); } catch { /* not JSON */ }
-    s.toast(ok ? 'Đã mở hành trình từ tệp' : 'Tệp này không phải hành trình Tripwrap. Hãy chọn tệp .json đã tải từ đây.', ok ? undefined : { tone: 'error' });
+    s.toast(ok ? 'Trip opened from file' : 'This isn’t a Tripwrap trip. Choose a .json file downloaded from here.', ok ? undefined : { tone: 'error' });
   };
 
   return (
     <>
-      <button ref={anchor} className="btn-icon" aria-label="Các hành trình" title="Các hành trình" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown {...ICON} /></button>
+      <button ref={anchor} className="btn-icon" aria-label="Your trips" title="Your trips" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown {...ICON} /></button>
       {open && (
-        <Popover anchor={anchor} onClose={() => setOpen(false)} label="Các hành trình" className="pop-menu pop-trips" align="start">
+        <Popover anchor={anchor} onClose={() => setOpen(false)} label="Your trips" className="pop-menu pop-trips" align="start">
           <ul>
             {trips.map((t) => (
               <li key={t.id} data-on={t.id === trip.id || undefined}>
                 <button onClick={act(() => { if (t.id !== trip.id) s.openTrip(t.id); })}>
-                  <span className="two"><b>{t.title}</b><small>{t.year} · {t.stops.length} điểm</small></span>{t.id === trip.id && <Check {...ICON} size={16} />}
+                  <span className="two"><b>{t.title}</b><small>{t.year} · {plural(t.stops.length, 'stop')}</small></span>{t.id === trip.id && <Check {...ICON} size={16} />}
                 </button>
-                <button className="btn-icon" aria-label={`Xoá ${t.title}`} onClick={act(() => setDoomed(t))}><Trash2 {...ICON} size={16} /></button>
+                <button className="btn-icon" aria-label={`Delete ${t.title}`} onClick={act(() => setDoomed(t))}><Trash2 {...ICON} size={16} /></button>
               </li>
             ))}
           </ul>
           <hr />
-          <button onClick={act(s.newTrip)}><Plus {...ICON} size={16} />Hành trình mới</button>
-          <button onClick={act(s.duplicateTrip)}><Copy {...ICON} size={16} />Nhân bản hành trình này</button>
+          <button onClick={act(s.newTrip)}><Plus {...ICON} size={16} />New trip</button>
+          <button onClick={act(s.duplicateTrip)}><Copy {...ICON} size={16} />Duplicate this trip</button>
           <hr />
-          <button onClick={act(() => saveTripFile(trip))}><FileDown {...ICON} size={16} />Tải tệp hành trình</button>
-          <button onClick={act(() => file.current?.click())}><FileUp {...ICON} size={16} />Mở tệp hành trình</button>
+          <button onClick={act(() => saveTripFile(trip))}><FileDown {...ICON} size={16} />Download trip file</button>
+          <button onClick={act(() => file.current?.click())}><FileUp {...ICON} size={16} />Open trip file</button>
         </Popover>
       )}
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
       {doomed && (
-        <Dialog title="Xoá hành trình?" onClose={() => setDoomed(null)} className="dialog-small" footer={<>
-          <button className="btn" onClick={() => setDoomed(null)}>Giữ lại</button>
-          <button className="btn btn-danger" onClick={() => { s.deleteTrip(doomed.id); setDoomed(null); }}>Xoá hành trình</button>
+        <Dialog title="Delete trip?" onClose={() => setDoomed(null)} className="dialog-small" footer={<>
+          <button className="btn" onClick={() => setDoomed(null)}>Keep it</button>
+          <button className="btn btn-danger" onClick={() => { s.deleteTrip(doomed.id); setDoomed(null); }}>Delete trip</button>
         </>}>
-          <p>“{doomed.title}” có {doomed.stops.length} điểm. Xoá rồi sẽ không lấy lại được.</p>
+          <p>“{doomed.title}” has {plural(doomed.stops.length, 'stop')}. This can’t be undone.</p>
         </Dialog>
       )}
     </>
@@ -79,18 +79,18 @@ export function TopBar({ onExport }: { onExport: () => void }) {
     <header className="topbar">
       <Mark />
       <div className="trip-id">
-        <input key={`${id}-${year}`} className="year" defaultValue={year} inputMode="numeric" maxLength={4} aria-label="Năm" onKeyDown={blurOnEnter} onFocus={(e) => e.target.select()}
+        <input key={`${id}-${year}`} className="year" defaultValue={year} inputMode="numeric" maxLength={4} aria-label="Year" onKeyDown={blurOnEnter} onFocus={(e) => e.target.select()}
           onBlur={(e) => { const y = Number(e.target.value); if (Number.isInteger(y) && y >= 1900 && y <= 2200) { if (y !== year) setTrip({ year: y }); } else e.target.value = String(year); }} />
         <span className="title" data-value={title || ' '}>
-          <input value={title} maxLength={120} size={1} aria-label="Tên hành trình" title={title} onKeyDown={blurOnEnter} onChange={(e) => setTrip({ title: e.target.value })}
-            onBlur={(e) => { if (!e.target.value.trim()) setTrip({ title: 'Hành trình của tôi' }); }} />
+          <input value={title} maxLength={120} size={1} aria-label="Trip name" title={title} onKeyDown={blurOnEnter} onChange={(e) => setTrip({ title: e.target.value })}
+            onBlur={(e) => { if (!e.target.value.trim()) setTrip({ title: 'My trip' }); }} />
         </span>
         <TripsMenu />
       </div>
       <div className="top-actions">
-        <button className="btn-icon" disabled={!canUndo} onClick={undo} aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)"><Undo2 {...ICON} /></button>
-        <button className="btn-icon redo" disabled={!canRedo} onClick={redo} aria-label="Làm lại" title="Làm lại (Ctrl+Shift+Z)"><Redo2 {...ICON} /></button>
-        <button className="btn btn-primary" disabled={!ready} onClick={onExport} aria-label="Xuất video"><Video {...ICON} /><span>Xuất<i> video</i></span></button>
+        <button className="btn-icon" disabled={!canUndo} onClick={undo} aria-label="Undo" title="Undo (Ctrl+Z)"><Undo2 {...ICON} /></button>
+        <button className="btn-icon redo" disabled={!canRedo} onClick={redo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Redo2 {...ICON} /></button>
+        <button className="btn btn-primary" disabled={!ready} onClick={onExport} aria-label="Export video"><Video {...ICON} /><span>Export<i> video</i></span></button>
       </div>
     </header>
   );

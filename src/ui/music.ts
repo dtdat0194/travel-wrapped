@@ -14,7 +14,7 @@ export function useTrack(id: string | undefined) {
   const lib = TRACKS.find((t) => t.id === id);
   if (lib) return { name: lib.name, color: lib.color, missing: false };
   const own = user.tracks.find((t) => t.id === id);
-  return { name: own?.name ?? (user.loaded ? 'Thiếu tệp nhạc' : 'Nhạc của bạn'), color: USER_COLOR, missing: !own && user.loaded };
+  return { name: own?.name ?? (user.loaded ? 'Missing file' : 'Your music'), color: USER_COLOR, missing: !own && user.loaded };
 }
 export const trackColor = (id: string) => TRACKS.find((t) => t.id === id)?.color ?? USER_COLOR;
 

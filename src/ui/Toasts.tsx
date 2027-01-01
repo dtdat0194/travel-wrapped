@@ -13,7 +13,7 @@ function Item({ t }: { t: Toast }) {
     <div className="toast" data-tone={t.tone}>
       <span>{t.text}</span>
       {t.action && <button onClick={() => { t.action!.run(); dismiss(t.id); }}>{t.action.label}</button>}
-      <button className="toast-x" aria-label="Đóng thông báo" onClick={() => dismiss(t.id)}><X {...ICON} size={16} /></button>
+      <button className="toast-x" aria-label="Dismiss" onClick={() => dismiss(t.id)}><X {...ICON} size={16} /></button>
     </div>
   );
 }

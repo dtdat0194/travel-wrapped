@@ -82,7 +82,7 @@ describe('uploads', () => {
   it('checks type and size, and names from the file', () => {
     expect(checkTrackFile({ name: 'a.mp3', type: 'audio/mpeg', size: 9 })).toBeNull();
     expect(checkTrackFile({ name: 'a.M4A', type: '', size: 9 })).toBeNull();
-    expect(checkTrackFile({ name: 'a.png', type: 'image/png', size: 9 })).toMatch(/không phải nhạc/);
+    expect(checkTrackFile({ name: 'a.png', type: 'image/png', size: 9 })).toMatch(/music file/);
     expect(checkTrackFile({ name: 'a.mp3', type: 'audio/mpeg', size: 31 * 1024 * 1024 })).toMatch(/30 MB/);
     expect(trackNameFromFile('Bai_hat.cua.toi.mp3')).toBe('Bai hat.cua.toi');
   });

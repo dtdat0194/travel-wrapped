@@ -82,3 +82,22 @@ describe('camera', () => {
     }
   });
 });
+
+it('keeps the vehicle in frame when a long flight leaves a tight cluster', () => {
+  const kyoto = stop('Kyoto', 'JP', 135.768, 35.012, 'car');
+  const osaka = stop('Osaka', 'JP', 135.502, 34.694);
+  for (const camera of ['cinematic', 'follow'] as CameraMode[]) {
+    const s = new Scene(trip([kyoto, osaka, SGN], camera), []);
+    for (const leg of s.legs) for (let t = leg.start + 1; t < leg.end - 1; t += 1 / 30) {
+      const { p, alt } = s.pointOn(leg, s.progress(leg, t));
+      const q = new Projector(s.view(t)).project(p, alt);
+      expect(q.visible && q.x > 20 && q.x < 520 && q.y > 60 && q.y < 900, `${camera} ${t}: ${q.x},${q.y}`).toBe(true);
+    }
+    const f = s.legs[1];
+    for (let t = f.start; t < f.start + 1; t += 1 / 30) {
+      const { p, alt } = s.pointOn(f, s.progress(f, t));
+      const q = new Projector(s.view(t)).project(p, alt);
+      expect(q.x > 0 && q.x < 540, `${camera} start ${t}: ${q.x}`).toBe(true);
+    }
+  }
+});

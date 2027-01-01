@@ -50,16 +50,16 @@ function Credits() {
   const ref = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={ref} className="credits" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>Nguồn bản đồ</button>
+      <button ref={ref} className="credits" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>Map credits</button>
       {open && (
-        <Popover anchor={ref} onClose={() => setOpen(false)} label="Nguồn bản đồ" className="pop-credits">
+        <Popover anchor={ref} onClose={() => setOpen(false)} label="Map credits" className="pop-credits">
           <ul>
-            <li>Dữ liệu bản đồ © {ext('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors')}</li>
-            <li>Bản đồ nền: {ext('https://openfreemap.org', 'OpenFreeMap')}</li>
-            <li>Ảnh vệ tinh: {ext('https://s2maps.eu', 'Sentinel-2 cloudless 2024')} by EOX IT Services GmbH, {ext('https://creativecommons.org/licenses/by-nc-sa/4.0/', 'CC BY-NC-SA 4.0')}. Contains modified Copernicus Sentinel data 2024</li>
-            <li>Ranh giới quốc gia: {ext('https://www.naturalearthdata.com', 'Natural Earth')}</li>
-            <li>Tìm địa điểm: {ext('https://photon.komoot.io', 'Photon')}, {ext('https://nominatim.org', 'Nominatim')}</li>
-            <li>Tìm đường: {ext('https://project-osrm.org', 'OSRM')}</li>
+            <li>Map data © {ext('https://www.openstreetmap.org/copyright', 'OpenStreetMap contributors')}</li>
+            <li>Base map: {ext('https://openfreemap.org', 'OpenFreeMap')}</li>
+            <li>Satellite imagery: {ext('https://s2maps.eu', 'Sentinel-2 cloudless 2024')} by EOX IT Services GmbH, {ext('https://creativecommons.org/licenses/by-nc-sa/4.0/', 'CC BY-NC-SA 4.0')}. Contains modified Copernicus Sentinel data 2024</li>
+            <li>Country borders: {ext('https://www.naturalearthdata.com', 'Natural Earth')}</li>
+            <li>Place search: {ext('https://photon.komoot.io', 'Photon')}, {ext('https://nominatim.org', 'Nominatim')}</li>
+            <li>Driving routes: {ext('https://project-osrm.org', 'OSRM')}</li>
           </ul>
         </Popover>
       )}
@@ -68,7 +68,7 @@ function Credits() {
 }
 
 type Tab = 'trip' | 'style' | 'sum';
-const TAB_NAMES: Record<Tab, string> = { trip: 'Hành trình', style: 'Kiểu dáng', sum: 'Tổng kết' };
+const TAB_NAMES: Record<Tab, string> = { trip: 'Trip', style: 'Style', sum: 'Summary' };
 
 function Tabs({ tabs, tab, onTab }: { tabs: Tab[]; tab: Tab; onTab: (t: Tab) => void }) {
   return (
@@ -97,22 +97,22 @@ function Wide() {
   const [open, setOpen] = useState(() => innerWidth >= 1200);
   return (
     <main className="wide" data-side={open || undefined}>
-      <aside className="left" aria-label="Các điểm đến"><TripPanel /></aside>
+      <aside className="left" aria-label="Stops"><TripPanel /></aside>
       <div className="centre">
         <Stage />
         <Transport />
         <Credits />
       </div>
       {open ? (
-        <aside className="right" aria-label="Kiểu dáng và tổng kết">
+        <aside className="right" aria-label="Style and summary">
           <Tabs tabs={['style', 'sum']} tab={tab} onTab={setTab} />
-          <button className="btn-icon side-close" aria-label="Ẩn bảng này" title="Ẩn bảng này" onClick={() => setOpen(false)}><PanelRightClose {...ICON} /></button>
+          <button className="btn-icon side-close" aria-label="Hide this panel" title="Hide this panel" onClick={() => setOpen(false)}><PanelRightClose {...ICON} /></button>
           <Panel tab={tab} />
         </aside>
       ) : (
-        <nav className="rail-tabs" aria-label="Mở bảng">
-          <button onClick={() => { setTab('style'); setOpen(true); }}><SlidersHorizontal {...ICON} />Kiểu dáng</button>
-          <button onClick={() => { setTab('sum'); setOpen(true); }}><Ticket {...ICON} />Tổng kết</button>
+        <nav className="rail-tabs" aria-label="Open a panel">
+          <button onClick={() => { setTab('style'); setOpen(true); }}><SlidersHorizontal {...ICON} />Style</button>
+          <button onClick={() => { setTab('sum'); setOpen(true); }}><Ticket {...ICON} />Summary</button>
         </nav>
       )}
     </main>
@@ -158,7 +158,7 @@ function Narrow() {
             sheet.current!.style.height = `${Math.min(max, Math.max(72, d.h + d.y - e.clientY))}px`;
           }}
           onPointerUp={release} onPointerCancel={release}>
-          <button className="grip" aria-label={snap === 2 ? 'Thu nhỏ bảng' : 'Mở rộng bảng'} onClick={() => setSnap(snap === 2 ? 1 : snap + 1)} />
+          <button className="grip" aria-label={snap === 2 ? 'Shrink panel' : 'Expand panel'} onClick={() => setSnap(snap === 2 ? 1 : snap + 1)} />
           <Tabs tabs={['trip', 'style', 'sum']} tab={tab} onTab={(t) => { setTab(t); if (snap === 0) setSnap(1); }} />
           <Credits />
         </div>
